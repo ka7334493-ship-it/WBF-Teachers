@@ -1,0 +1,1 @@
+window.WBF_CONFIG={API_URL:"https://REPLACE-WITH-WORKER.workers.dev"};
