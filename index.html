@@ -1,4 +1,8 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WBF Teachers</title><link rel="stylesheet" href="style.css?v=6"></head><body style="--accent:#e5b45e;--accent2:#9a6627"><main class="wrap"><section class="login" id="login"><div class="brand">WBF <span class="badge">TEACHERS</span></div><h1>بوابة المعلمين</h1><p class="muted">مساحة عمل موحدة لجميع المدرسين</p><input id="username" placeholder="اسم المستخدم"><input id="password" type="password" placeholder="كلمة المرور"><button style="width:100%" onclick="login()">دخول المعلم</button><p id="err" class="muted"></p></section><section id="dashboard" hidden><div class="teacher-layout"><aside class="teacher-sidebar"><div class="teacher-side-brand"><b>WBF</b><span>بوابة المعلمين</span></div><nav id="teacherNav" class="nav teacher-nav" aria-label="أقسام بوابة المدرس">
+  <span class="nav-group-label">الرئيسية والأدوات</span>
+  <button type="button" onclick="show('home')">الرئيسية</button>
+  <button type="button" onclick="show('calculator')">الآلة الحاسبة</button>
+  <button type="button" onclick="show('founder')">عن مؤسس WBF</button>
   <span class="nav-group-label">التقييمات</span>
   <button type="button" onclick="show('exam')">إنشاء امتحان</button>
   <button type="button" onclick="show('results')">النتائج</button>
@@ -6,6 +10,7 @@
   <button type="button" onclick="show('messages')">الرسائل</button>
   <button type="button" onclick="show('announcements')">إعلانات الفصول</button>
   <span class="nav-group-label">إدارة الفصل</span>
-  <button type="button" onclick="show('files')">ملفات المادة</button>
+  <button type="button" onclick="show('files')">ملفات الفصل</button>
+  <button type="button" onclick="show('upload')">رفع ملفات للطلاب</button>
   <button type="button" onclick="show('calendar')">الجدول والمواعيد</button>
-</nav><button class="teacher-side-logout" onclick="logout()">تسجيل الخروج</button></aside><div class="teacher-shade" id="teacherShade"></div><div class="teacher-main"><div class="top"><button type="button" id="teacherMenuToggle" class="teacher-menu-toggle">☰ القائمة</button><h1 id="welcome">بوابة المدرس</h1></div><div class="panel" id="area"><h3>مساحة المدرس</h3><p class="muted">اختار وظيفة من الأعلى.</p></div></div></section></main><script src="config.js"></script><script src="script.js?v=5"></script></body></html>
+</nav><button class="teacher-side-logout" onclick="logout()">تسجيل الخروج</button></aside><div class="teacher-shade" id="teacherShade"></div><div class="teacher-main"><div class="top"><button type="button" id="teacherMenuToggle" class="teacher-menu-toggle">☰ القائمة</button><h1 id="welcome">بوابة المدرس</h1></div><div class="panel" id="area"><h3>مساحة المدرس</h3><p class="muted">اختار وظيفة من الأعلى.</p></div></div></section></main><script src="config.js"></script><script src="script.js?v=6"></script></body></html>
