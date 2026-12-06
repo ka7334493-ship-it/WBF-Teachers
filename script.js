@@ -66,25 +66,42 @@ async function loadTeacherHomeAnnouncements(){
  }catch(err){if(list)list.textContent=err.message||"تعذر تحميل الإعلانات المصوّرة الآن.";}
 }
 
+let calcAngleMode="DEG";
 function calcEvaluate(expression){
  const source=String(expression||"").replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/π/g,String(Math.PI));
- const tokens=source.match(/(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/%^]/g)||[];
+ const tokens=source.match(/(?:sqrt|sin|cos|tan|log|ln|abs)|(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/%^]/g)||[];
  if(tokens.join("")!==source.replace(/\s+/g,""))throw Error("تحقق من صيغة العملية");
  let i=0;
- const primary=()=>{const t=tokens[i++];if(t==="("){const v=add();if(tokens[i++]!==")")throw Error("قوس غير مغلق");return v}if(t==="+"||t==="-"){const v=primary();return t==="-"?-v:v}if(t===undefined||!(/^\d/.test(t)||/^\./.test(t)))throw Error("عملية غير مكتملة");return Number(t)};
+ const primary=()=>{
+  const t=tokens[i++];
+  if(t==="("){const v=add();if(tokens[i++]!==")")throw Error("قوس غير مغلق");return v}
+  if(t==="+"||t==="-"){const v=primary();return t==="-"?-v:v}
+  if(["sqrt","sin","cos","tan","log","ln","abs"].includes(t)){
+   let v;if(tokens[i]==="("){i++;v=add();if(tokens[i++]!==")")throw Error("قوس غير مغلق")}else v=primary();
+   if(t==="sqrt"){if(v<0)throw Error("الجذر لعدد سالب غير حقيقي");return Math.sqrt(v)}
+   if(t==="log"){if(v<=0)throw Error("اللوغاريتم يتطلب عددًا موجبًا");return Math.log10(v)}
+   if(t==="ln"){if(v<=0)throw Error("اللوغاريتم الطبيعي يتطلب عددًا موجبًا");return Math.log(v)}
+   if(t==="abs")return Math.abs(v);
+   const angle=calcAngleMode==="DEG"?v*Math.PI/180:v;
+   if(t==="tan"&&Math.abs(Math.cos(angle))<1e-12)throw Error("قيمة الظل غير معرّفة");
+   return t==="sin"?Math.sin(angle):t==="cos"?Math.cos(angle):Math.tan(angle);
+  }
+  if(t===undefined||!(/^\d/.test(t)||/^\./.test(t)))throw Error("عملية غير مكتملة");
+  return Number(t);
+ };
  const power=()=>{let v=primary();if(tokens[i]==="^"){i++;v=Math.pow(v,power())}return v};
  const mul=()=>{let v=power();while(["*","/","%"].includes(tokens[i])){const op=tokens[i++],n=power();if((op==="/"||op==="%")&&n===0)throw Error("لا يمكن القسمة على صفر");v=op==="*"?v*n:op==="/"?v/n:v%n}return v};
  const add=()=>{let v=mul();while(tokens[i]==="+"||tokens[i]==="-"){const op=tokens[i++],n=mul();v=op==="+"?v+n:v-n}return v};
  const result=add();if(i!==tokens.length||!Number.isFinite(result))throw Error("عملية غير صالحة");return Number(result.toPrecision(12));
 }
 function calculatorMarkup(prefix){
- const keys=["C","⌫","(",")","7","8","9","÷","4","5","6","×","1","2","3","−","0",".","%","+","π","^","±","="];
- return '<section class="content-card calculator-pro" id="'+prefix+'Calc"><div class="calculator-screen"><small>WBF SCIENTIFIC CALCULATOR</small><input id="'+prefix+'CalcDisplay" inputmode="decimal" autocomplete="off" aria-label="شاشة الآلة الحاسبة" placeholder="0"><div id="'+prefix+'CalcStatus" aria-live="polite">جاهزة للحساب</div></div><div class="calculator-keys">'+keys.map(k=>'<button type="button" class="calc-key '+(k==="="?"calc-equals":["C","⌫"].includes(k)?"calc-special":["÷","×","−","+","%","^"].includes(k)?"calc-operator":"")+'" data-calc-key="'+k+'">'+k+'</button>').join("")+'</div><p class="muted">عمليات أساسية، أقواس، نسبة مئوية، أسس، وπ. اكتب من لوحة المفاتيح أو استخدم الأزرار.</p></section>';
+ const keys=["C","⌫","(",")","sin","cos","tan","÷","7","8","9","×","4","5","6","−","1","2","3","+","0",".","π","=","√","log","ln","^","%","DEG"];
+ return '<section class="content-card calculator-pro" id="'+prefix+'Calc"><div class="calculator-screen"><small>WBF SCIENTIFIC CALCULATOR</small><input id="'+prefix+'CalcDisplay" inputmode="decimal" autocomplete="off" aria-label="شاشة الآلة الحاسبة" placeholder="0"><div id="'+prefix+'CalcStatus" aria-live="polite">جاهزة للحساب • DEG</div></div><div class="calculator-keys">'+keys.map(k=>'<button type="button" class="calc-key '+(k==="="?"calc-equals":["C","⌫"].includes(k)?"calc-special":["÷","×","−","+","%","^"].includes(k)?"calc-operator":["sin","cos","tan","√","log","ln","DEG"].includes(k)?"calc-function":"")+'" data-calc-key="'+k+'">'+k+'</button>').join("")+'</div><p class="helper">تدعم الجمع والطرح والضرب والقسمة والأقواس والنسبة المئوية والأسس والجذر والجيب وجيب التمام والظل واللوغاريتم. زر DEG يبدّل بين الدرجات والراديان.</p></section>';
 }
 function setupCalculator(prefix){
  const display=$(prefix+"CalcDisplay"),status=$(prefix+"CalcStatus"),root=$(prefix+"Calc");if(!display||!root)return;
- const run=()=>{try{const value=calcEvaluate(display.value);display.value=String(value);status.textContent="= "+value;status.dataset.error="";}catch(e){status.textContent=e.message;status.dataset.error="1"}};
- root.querySelectorAll("[data-calc-key]").forEach(btn=>btn.addEventListener("click",()=>{const k=btn.dataset.calcKey;if(k==="C"){display.value="";status.textContent="تم المسح";return}if(k==="⌫"){display.value=display.value.slice(0,-1);return}if(k==="="){run();return}if(k==="±"){display.value=display.value.startsWith("-")?display.value.slice(1):"-("+display.value+")";return}display.value+=k;display.focus()}));
+ const run=()=>{try{const value=calcEvaluate(display.value);display.value=String(value);status.textContent="= "+value+" • "+calcAngleMode;status.dataset.error="";}catch(e){status.textContent=e.message;status.dataset.error="1"}};
+ root.querySelectorAll("[data-calc-key]").forEach(btn=>btn.addEventListener("click",()=>{const k=btn.dataset.calcKey;if(k==="C"){display.value="";status.textContent="تم المسح • "+calcAngleMode;return}if(k==="⌫"){display.value=display.value.slice(0,-1);return}if(k==="="){run();return}if(k==="DEG"){calcAngleMode=calcAngleMode==="DEG"?"RAD":"DEG";status.textContent="وضع الزوايا: "+calcAngleMode;return}if(k==="√"){display.value+="sqrt(";return}if(["sin","cos","tan","log","ln"].includes(k)){display.value+=k+"(";return}display.value+=k;display.focus()}));
  display.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key==="="){e.preventDefault();run()}else if(e.key==="Escape"){display.value="";status.textContent="تم المسح"}});
 }
 function calculatorView(){$("area").insertAdjacentHTML("beforeend",calculatorMarkup("teacher"));setupCalculator("teacher")}
