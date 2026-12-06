@@ -96,3 +96,7 @@
 .teacher-two-column #teacherMessages,.teacher-two-column #teacherAnnouncementList{display:grid;gap:10px;min-width:0}
 .teacher-two-column #teacherMessages .notice,.teacher-two-column #teacherAnnouncementList .notice{margin:0}
 @media(max-width:760px){.teacher-two-column{grid-template-columns:1fr}}
+
+.calculator-keys .calc-function{background:#ffffff10;color:var(--accent);font-size:.92rem}
+.calculator-keys .calc-key{touch-action:manipulation}
+.calculator-pro .helper{line-height:1.8;margin:0}
