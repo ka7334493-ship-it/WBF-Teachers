@@ -87,3 +87,12 @@
 @media(max-width:1050px){.teacher-home-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.teacher-home-grid{grid-template-columns:1fr}.teacher-home-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.teacher-main>.top{gap:9px}.teacher-main>.top h1{font-size:1.05rem}.teacher-context{width:100%;margin:0}.teacher-sidebar{width:min(280px,calc(100vw - 42px))}.teacher-nav button{min-height:38px;font-size:.84rem}}
 @media(max-width:420px){.teacher-home-tools{grid-template-columns:1fr}.teacher-notification-panel{right:auto;left:-5px}}
+
+.teacher-two-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.teacher-two-column>.panel{margin:0;min-width:0}
+.teacher-two-column h3{margin:0 0 12px;line-height:1.6}
+.teacher-two-column form{display:grid;gap:5px}
+.teacher-two-column textarea{min-height:110px}
+.teacher-two-column #teacherMessages,.teacher-two-column #teacherAnnouncementList{display:grid;gap:10px;min-width:0}
+.teacher-two-column #teacherMessages .notice,.teacher-two-column #teacherAnnouncementList .notice{margin:0}
+@media(max-width:760px){.teacher-two-column{grid-template-columns:1fr}}
