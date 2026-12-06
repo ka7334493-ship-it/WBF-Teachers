@@ -6,3 +6,10 @@
 .teacher-nav .nav-group-label{font-size:.82rem;color:#b5b4c9;font-weight:800;padding:0 8px}
 .teacher-nav button{padding:10px 14px;border-radius:11px}
 @media(max-width:600px){.teacher-nav{align-items:stretch}.teacher-nav .nav-group-label{width:100%;padding-top:8px}.teacher-nav button{flex:1 1 42%}}
+
+/* Organized teacher workspace with a persistent side menu */
+.teacher-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:20px;align-items:start;margin-top:18px}
+.teacher-sidebar{position:sticky;top:14px;min-height:calc(100vh - 28px);padding:17px 13px;border:1px solid #ffffff18;border-radius:20px;background:#15182a;display:flex;flex-direction:column;box-shadow:0 16px 50px #0004}
+.teacher-side-brand{display:flex;align-items:center;gap:10px;padding:8px 9px 18px;border-bottom:1px solid #ffffff16;margin-bottom:12px}.teacher-side-brand b{font-size:1.35rem;color:var(--accent)}.teacher-side-brand span{font-weight:800}
+.teacher-nav{display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0;background:transparent;border:0;gap:6px}.teacher-nav .nav-group-label{padding:15px 10px 4px;color:#aeb1c7;font-size:.78rem}.teacher-nav button{width:100%;text-align:right;background:#ffffff09!important;border:1px solid #ffffff0c!important;border-radius:11px;padding:12px 13px!important}.teacher-nav button:hover,.teacher-nav button:focus{border-color:var(--accent)!important;background:#ffffff14!important}.teacher-side-logout{margin-top:auto;background:#ffffff12!important;border:1px solid #ffffff18!important}.teacher-main{min-width:0}.teacher-main>.top{margin-bottom:16px}.teacher-main>.hero{margin-top:0}
+@media(max-width:760px){.teacher-layout{grid-template-columns:1fr}.teacher-sidebar{position:static;min-height:0}.teacher-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.teacher-nav .nav-group-label{grid-column:1/-1}.teacher-main>.top{margin-top:15px}}
