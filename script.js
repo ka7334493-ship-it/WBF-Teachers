@@ -1,1 +1,137 @@
-let token='',account=null,viewMonth=new Date();const API=window.WBF_CONFIG.API_URL;async function login(){try{const r=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('username').value,password:document.getElementById('password').value,role:'student',class_id:window.WBF_CONFIG.CLASS_ID})});const d=await r.json();if(!r.ok)throw Error(d.error||'تعذر الدخول');token=d.token;account=d.account||{display_name:d.name,class_id:d.class_id,role:d.role};document.getElementById('login').hidden=true;document.getElementById('home').hidden=false;document.getElementById('greeting').textContent='أهلاً يا '+account.display_name;loadAnnouncements();}catch(e){document.getElementById('err').textContent=e.message}}function logout(){token='';account=null;document.getElementById('home').hidden=true;document.getElementById('login').hidden=false}function showSection(name){document.getElementById('sectionView').innerHTML='<h3>'+name+'</h3><p>قسم '+name+' — سيتم جلب محتواه من الخادم المتصل.</p>'}async function loadAnnouncements(){try{const r=await fetch(API+'/api/announcements',{headers:{Authorization:'Bearer '+token}});const d=await r.json();document.getElementById('announcements').innerHTML=(d.announcements||[]).map(x=>'<div class="notice"><b>'+esc(x.title)+'</b><p>'+esc(x.body)+'</p></div>').join('')||'<p>لا توجد إعلانات حاليًا.</p>'}catch(e){document.getElementById('announcements').innerHTML='<p>الإعلانات معطلة مؤقتًا.</p>'}}function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function tick(){let d=new Date();document.getElementById('clock').textContent=d.toLocaleTimeString('ar-EG',{hour12:false});document.getElementById('date').textContent=d.toLocaleDateString('ar-EG',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}setInterval(tick,1000);tick();function monthShift(n){viewMonth.setMonth(viewMonth.getMonth()+n);renderCal()}function renderCal(){let y=viewMonth.getFullYear(),m=viewMonth.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),today=new Date();document.getElementById('monthTitle').textContent=viewMonth.toLocaleDateString('ar-EG',{month:'long',year:'numeric'});let a=['س','ح','ن','ث','ر','خ','ج'].map(x=>'<div class="day muted">'+x+'</div>');for(let i=0;i<first;i++)a.push('<div class="day"></div>');for(let d=1;d<=days;d++){let is=today.getDate()===d&&today.getMonth()===m&&today.getFullYear()===y;a.push('<div class="day '+(is?'today':'')+'">'+d+'</div>')}document.getElementById('calendar').innerHTML=a.join('')}renderCal();
+// WBF Teachers - fixed login script
+(() => {
+  "use strict";
+
+  const API = window.WBF_CONFIG?.API_URL;
+  let token = "";
+  let account = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function setError(message) {
+    const el = $("err");
+    if (el) el.textContent = message || "";
+  }
+
+  function getAccount(data) {
+    return data.account || data.user || data.profile || data;
+  }
+
+  async function login() {
+    setError("");
+
+    if (!API) {
+      setError("إعدادات الاتصال بالخادم غير موجودة.");
+      return;
+    }
+
+    const username = $("username")?.value.trim();
+    const password = $("password")?.value;
+
+    if (!username || !password) {
+      setError("اكتب اسم المستخدم وكلمة المرور.");
+      return;
+    }
+
+    const button = $("login")?.querySelector("button");
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "جارٍ تسجيل الدخول...";
+    }
+
+    try {
+      const response = await fetch(`${API}/api/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          username,
+          password,
+          role: "teacher"
+        })
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || data.message || "خطأ في بيانات التسجيل."
+        );
+      }
+
+      if (!data.token) {
+        throw new Error(
+          data.error || "الخادم لم يُرجع رمز تسجيل الدخول."
+        );
+      }
+
+      token = data.token;
+      account = getAccount(data);
+
+      $("login").hidden = true;
+      $("dashboard").hidden = false;
+
+      const name =
+        account.display_name ||
+        account.name ||
+        account.full_name ||
+        username;
+
+      $("welcome").textContent = `أهلاً يا ${name}`;
+      $("password").value = "";
+
+    } catch (error) {
+      setError(error.message || "تعذر الاتصال بالخادم.");
+
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = "دخول المعلم";
+      }
+    }
+  }
+
+  function logout() {
+    token = "";
+    account = null;
+
+    $("dashboard").hidden = true;
+    $("login").hidden = false;
+
+    setError("");
+  }
+
+  function show(section) {
+    const names = {
+      exam: "إنشاء امتحان",
+      results: "النتائج",
+      files: "ملفات المادة",
+      messages: "الرسائل",
+      calendar: "الجدول والمواعيد"
+    };
+
+    const area = $("area");
+    if (!area) return;
+
+    const title = names[section] || "مساحة المدرس";
+
+    area.innerHTML = "";
+
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+
+    const message = document.createElement("p");
+    message.className = "muted";
+    message.textContent =
+      "تم فتح القسم. ربط أدوات هذا القسم بالخادم سيتم تفعيله بعد استكمال واجهته.";
+
+    area.append(heading, message);
+  }
+
+  window.login = login;
+  window.logout = logout;
+  window.show = show;
+
+})();
