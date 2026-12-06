@@ -1,16 +1,84 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WBF Teachers</title><link rel="stylesheet" href="style.css?v=12"></head><body style="--accent:#e5b45e;--accent2:#9a6627"><main class="wrap"><section class="login" id="login"><div class="brand">WBF <span class="badge">TEACHERS</span></div><h1>بوابة المعلمين</h1><p class="muted">مساحة عمل موحدة لجميع المدرسين</p><input id="username" placeholder="اسم المستخدم"><input id="password" type="password" placeholder="كلمة المرور"><button style="width:100%" onclick="login()">دخول المعلم</button><p id="err" class="muted"></p></section><section id="dashboard" hidden><div class="teacher-layout"><aside class="teacher-sidebar"><div class="teacher-side-brand"><b>WBF</b><span>بوابة المعلمين</span></div><nav id="teacherNav" class="nav teacher-nav" aria-label="أقسام بوابة المدرس">
-  <span class="nav-group-label">الرئيسية والأدوات</span>
-  <button type="button" onclick="show('home')">الرئيسية</button>
-  <button type="button" onclick="show('calculator')">الآلة الحاسبة</button>
-  <button type="button" onclick="show('founder')">عن مؤسس WBF</button>
-  <span class="nav-group-label">التقييمات</span>
-  <button type="button" onclick="show('exam')">إنشاء امتحان</button>
-  <button type="button" onclick="show('results')">النتائج</button>
-  <span class="nav-group-label">التواصل مع الطلاب</span>
-  <button type="button" onclick="show('messages')">الرسائل</button>
-  <button type="button" onclick="show('announcements')">إعلانات الفصول</button>
-  <span class="nav-group-label">إدارة الفصل</span>
-  <button type="button" onclick="show('files')">ملفات الفصل</button>
-  <button type="button" onclick="show('upload')">رفع ملفات للطلاب</button>
-  <button type="button" onclick="show('calendar')">الجدول والمواعيد</button>
-</nav><button class="teacher-side-logout" onclick="logout()">تسجيل الخروج</button></aside><div class="teacher-shade" id="teacherShade"></div><div class="teacher-main"><div class="top"><button type="button" id="teacherMenuToggle" class="teacher-menu-toggle">☰ القائمة</button><h1 id="welcome">بوابة المدرس</h1><div class="teacher-notification-wrap"><button type="button" id="teacherBell" class="teacher-bell" onclick="toggleTeacherNotifications()" aria-label="الإشعارات"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><i id="teacherBellDot" hidden></i></button><section id="teacherNotificationPanel" class="teacher-notification-panel" hidden><div class="teacher-notification-head"><b>الإعلانات النصية والرسائل</b><button type="button" class="teacher-notification-close" onclick="toggleTeacherNotifications()">×</button></div><div id="teacherNotificationList" class="teacher-notification-list">جاري تحميل الإشعارات...</div></section></div><div id="teacherClassContext" class="teacher-context"></div></div><div class="teacher-workspace" id="area"><h3>مساحة المدرس</h3><p class="muted">اختار وظيفة من الأعلى.</p></div></div></section></main><script src="config.js"></script><script src="script.js?v=11"></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>WBF | بوابة المعلمين</title>
+<link rel="stylesheet" href="style.css?v=20">
+</head>
+<body>
+<section id="loginScreen" class="login-screen">
+  <div class="login-art">
+    <div class="login-brand"><span class="brand-mark">W</span><span>WBF <small>نحن نبني المستقبل</small></span></div>
+    <div class="login-message">
+      <span class="eyebrow">TEACHER WORKSPACE</span>
+      <h1>مساحة عمل<br><em>تليق بالمعلم.</em></h1>
+      <p>كل أدواتك التعليمية في مكان واحد، منظمة وواضحة وسهلة الاستخدام.</p>
+      <div class="login-orbit"><span>تعليم</span><span>تواصل</span><span>تطوير</span></div>
+    </div>
+    <div class="login-footer">WBF EDUCATION SYSTEM · 2026</div>
+  </div>
+  <div class="login-form-side">
+    <form id="loginForm" class="login-card">
+      <span class="eyebrow">مرحبًا بعودتك</span>
+      <h2>تسجيل دخول المعلم</h2>
+      <p class="muted">استخدم بيانات حسابك المعتمد في منظومة WBF.</p>
+      <label for="username">اسم المستخدم</label>
+      <input id="username" name="username" autocomplete="username" required placeholder="اسم المستخدم">
+      <label for="password">كلمة المرور</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور">
+      <button class="primary-btn login-submit" type="submit" id="loginButton">دخول إلى البوابة <span>←</span></button>
+      <p id="loginError" class="form-message" role="alert"></p>
+      <div class="login-note"><span class="status-dot"></span> اتصال آمن بمنظومة WBF</div>
+    </form>
+  </div>
+</section>
+
+<div id="appShell" class="app-shell" hidden>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-mark">W</span>
+      <div><b>WBF</b><small>بوابة المعلمين</small></div>
+    </div>
+    <div class="sidebar-caption">مساحة العمل</div>
+    <nav id="mainNav" class="main-nav" aria-label="القائمة الرئيسية">
+      <button type="button" data-page="home" class="nav-item active"><span class="nav-icon">⌂</span><span>الرئيسية</span></button>
+      <button type="button" data-page="messages" class="nav-item"><span class="nav-icon">✉</span><span>الرسائل</span><i class="nav-count" id="messageNavDot" hidden></i></button>
+      <button type="button" data-page="announcements" class="nav-item"><span class="nav-icon">▤</span><span>الإعلانات</span></button>
+      <div class="sidebar-caption nav-caption">التقييم والمتابعة</div>
+      <button type="button" data-page="exams" class="nav-item"><span class="nav-icon">▣</span><span>الامتحانات</span></button>
+      <button type="button" data-page="results" class="nav-item"><span class="nav-icon">▥</span><span>النتائج</span></button>
+      <div class="sidebar-caption nav-caption">المحتوى والأدوات</div>
+      <button type="button" data-page="files" class="nav-item"><span class="nav-icon">▱</span><span>ملفات الفصل</span></button>
+      <button type="button" data-page="upload" class="nav-item"><span class="nav-icon">↑</span><span>رفع ملف</span></button>
+      <button type="button" data-page="calculator" class="nav-item"><span class="nav-icon">＋</span><span>الآلة الحاسبة</span></button>
+      <button type="button" data-page="calendar" class="nav-item"><span class="nav-icon">▦</span><span>مواعيدي</span></button>
+      <button type="button" data-page="about" class="nav-item"><span class="nav-icon">ⓘ</span><span>عن WBF</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="sidebar-user"><span class="avatar" id="sidebarAvatar">م</span><div><b id="sidebarName">المعلم</b><small id="sidebarSubject">المادة</small></div></div>
+      <button id="logoutButton" class="logout-btn" type="button"><span>↪</span> تسجيل الخروج</button>
+    </div>
+  </aside>
+  <button id="sidebarShade" class="sidebar-shade" aria-label="إغلاق القائمة" hidden></button>
+  <main class="main-area">
+    <header class="topbar">
+      <div class="topbar-leading">
+        <button id="menuToggle" class="menu-toggle" type="button" aria-label="فتح القائمة">☰</button>
+        <div><span class="topbar-kicker">WBF TEACHER PORTAL</span><h1 id="pageTitle">الرئيسية</h1></div>
+      </div>
+      <div class="topbar-actions">
+        <label class="class-picker"><span>الفصل</span><select id="classSelect" aria-label="اختيار الفصل"></select></label>
+        <button id="bellButton" class="bell-button" type="button" aria-label="الإشعارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><i id="bellDot" hidden></i></button>
+        <div id="notificationPanel" class="notification-panel" hidden><div class="notification-heading"><b>الإعلانات والرسائل</b><button id="closeNotifications" type="button" aria-label="إغلاق">×</button></div><div id="notificationList" class="notification-list"><p class="muted">لا توجد إشعارات بعد.</p></div></div>
+      </div>
+    </header>
+    <section id="pageContent" class="page-content" aria-live="polite"></section>
+    <footer class="app-footer"><span>WBF · نحن نبني المستقبل</span><span id="footerClock"></span></footer>
+  </main>
+</div>
+<script src="config.js"></script>
+<script src="script.js?v=20"></script>
+</body>
+</html>
