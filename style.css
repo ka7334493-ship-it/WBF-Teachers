@@ -27,3 +27,29 @@
 
 .teacher-context{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-inline-start:auto;font-size:12px;color:var(--muted)}.teacher-context label{display:flex;align-items:center;gap:7px;margin:0}.teacher-context select{margin:0;min-width:90px;padding:7px 10px}
 .teacher-announcement-poster,.admin-announcement-poster{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:12px;margin:10px 0;background:#090909}
+
+:root{--text:#f4f3fb;--muted:#b5b4c9}
+.teacher-workspace{min-width:0;padding:0;background:transparent;border:0;box-shadow:none;margin-top:14px}
+.teacher-workspace>.section-heading{margin:0 0 18px;padding:0 2px}
+.teacher-workspace>.panel{margin:0 0 18px;padding:20px;min-width:0}
+.teacher-workspace .section-heading h2{line-height:1.5;margin:0 0 6px}
+.teacher-workspace label{display:block;line-height:1.6;margin:12px 0 7px}
+.teacher-workspace input,.teacher-workspace select,.teacher-workspace textarea{display:block;width:100%;min-width:0;line-height:1.6;margin:7px 0 12px}
+.teacher-workspace form{display:grid;gap:7px}
+.teacher-workspace .notice{display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:16px;margin:0 0 12px;line-height:1.8;overflow-wrap:anywhere}
+.teacher-workspace .notice b{display:block;line-height:1.7}
+.teacher-workspace .notice p{margin:0;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.teacher-workspace .notice small{display:block;line-height:1.7;color:#b5b4c9}
+.teacher-workspace .teacher-announcement-card{padding:17px;margin:0}
+.teacher-workspace .teacher-announcement-card button{align-self:flex-start}
+.teacher-marquee{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;min-width:0}
+.teacher-marquee-track{min-width:0;width:100%;display:flex;align-items:center;gap:28px;white-space:nowrap;overflow:hidden;direction:rtl}
+.teacher-marquee-track span{flex:0 0 auto;display:inline-flex;gap:9px;align-items:center;max-width:85vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teacher-marquee-track i{font-style:normal;color:var(--accent)}
+.teacher-home-tools{gap:15px;margin:18px 0 22px}
+.teacher-tool{margin:0;min-width:0;line-height:1.8;align-items:flex-start;justify-content:center}
+.teacher-tool b{line-height:1.7}
+.teacher-tool small{line-height:1.7}
+.teacher-announcement-poster{width:100%;max-height:380px;object-fit:contain;display:block;margin:0 0 8px;border-radius:13px;background:#090909}
+#teacherHomeAnnouncementMsg{margin:0;line-height:1.8}
+@media(max-width:760px){.teacher-workspace>.panel{padding:15px}.teacher-home-tools{grid-template-columns:1fr}.teacher-marquee{grid-template-columns:1fr;gap:8px}.teacher-marquee-track{min-height:28px}}
