@@ -19,6 +19,7 @@ async function api(path,options={}){
  return data||{};
 }
 function classLabel(id){return classNames[String(id)]||String(id||"");}
+function scopeLabel(id){return String(id)==="all"?"عام":classLabel(id)}
 function revokeBlobs(){blobUrls.forEach(url=>URL.revokeObjectURL(url));blobUrls=[];}
 function imageMarkup(id,alt="صورة الإعلان"){return '<img data-image-id="'+esc(id)+'" alt="'+esc(alt)+'" loading="lazy">'}
 async function loadImages(root){
@@ -190,7 +191,7 @@ async function loadAnnouncements(){
  const list=$("announcementList");if(!list)return;list.innerHTML=empty("جارٍ تحميل الإعلانات...");
  try{
   const data=await api("/api/announcements?class_id="+encodeURIComponent(activeClass)),rows=data.announcements||[];
-  list.innerHTML=rows.length?rows.map(a=>'<article class="data-card"><div class="data-card-head"><h4>'+esc(a.title||"إعلان")+'</h4><small>'+esc(classLabel(a.class_id)||"عام")+'</small></div>'+(a.image_url?imageMarkup(a.id):"")+'<p>'+esc(a.body||"")+'</p><div class="data-meta">نشره: '+esc(a.sender_name||"مستخدم")+' · '+esc(a.created_at||"")+'</div>'+(a.sender_id===account.id?'<div class="form-actions"><button type="button" class="danger-action" data-delete-announcement="'+esc(a.id)+'">حذف إعلاني</button></div>':"")+'</article>').join(""):empty("لا توجد إعلانات لهذا الفصل.");
+  list.innerHTML=rows.length?rows.map(a=>'<article class="data-card"><div class="data-card-head"><h4>'+esc(a.title||"إعلان")+'</h4><small>'+esc(scopeLabel(a.class_id)||"عام")+'</small></div>'+(a.image_url?imageMarkup(a.id):"")+'<p>'+esc(a.body||"")+'</p><div class="data-meta">نشره: '+esc(a.sender_name||"مستخدم")+' · '+esc(a.created_at||"")+'</div>'+(a.sender_id===account.id?'<div class="form-actions"><button type="button" class="danger-action" data-delete-announcement="'+esc(a.id)+'">حذف إعلاني</button></div>':"")+'</article>').join(""):empty("لا توجد إعلانات لهذا الفصل.");
   await loadImages(list);
   list.querySelectorAll("[data-delete-announcement]").forEach(btn=>btn.addEventListener("click",async()=>{if(!confirm("هل تريد حذف الإعلان الذي نشرته؟"))return;try{await api("/api/announcements/"+encodeURIComponent(btn.dataset.deleteAnnouncement),{method:"DELETE"});await loadAnnouncements();await refreshNotifications()}catch(e){alert(e.message)}}));
  }catch(error){list.textContent=error.message}
