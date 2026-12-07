@@ -113,7 +113,7 @@ async function renderPage(){
 async function homePage(){
  const ann=await api("/api/announcements?class_id="+encodeURIComponent(activeClass));
  const rows=ann.announcements||[];
- const images=rows.filter(a=>a.image_url).slice(0,6);
+ const images=rows.filter(a=>a.image_url&&a.sender_role==="admin").slice(0,6);
  const ticker=rows.filter(a=>!a.image_url).slice(0,8);
  $("pageContent").innerHTML=
  '<section class="hero-panel"><div><span class="eyebrow-small">أهلاً بك في WBF</span><h2>مرحبًا أستاذ '+esc(account.display_name)+'</h2><p>مساحتك التعليمية جاهزة. تابع طلابك، أنشئ تقييماتك، وشارك الملفات والإعلانات بسهولة.</p></div><div class="hero-badge">W</div></section>'+
@@ -127,7 +127,7 @@ async function homePage(){
  '<div class="content-grid"><section class="panel"><div class="panel-header"><h3>المساحة الإعلانية</h3><small>الإعلانات المصوّرة</small></div><div id="homeImageAds" class="ad-grid">'+(images.length?images.map(a=>'<article class="ad-card">'+imageMarkup(a.id)+'<div class="ad-card-body"><b>'+esc(a.title||"إعلان مصوّر")+'</b><small>'+esc(a.sender_name||"WBF")+'</small></div></article>').join(""):empty("لا توجد إعلانات مصوّرة حاليًا."))+'</div></section>'+
  '<section class="panel"><div class="panel-header"><h3>بيانات مساحة العمل</h3><small>الفصل الحالي</small></div><div class="stack"><div class="data-card"><small class="data-meta">المادة</small><h4>'+esc(account.subject||"غير محددة")+'</h4></div><div class="data-card"><small class="data-meta">الفصول المرتبطة بحسابك</small><h4>'+account.classes.map(classLabel).join(" ، ")+'</h4></div><div class="data-card"><small class="data-meta">التاريخ والوقت</small><h4 id="homeDate">'+new Date().toLocaleDateString("ar-EG",{weekday:"long",year:"numeric",month:"long",day:"numeric"})+'</h4></div></div></section></div>';
  await loadImages($("homeImageAds"));
- area.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.go)));
+ $("pageContent").querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.go)));
 }
 async function messagesPage(){
  selectedRecipient=null;
@@ -166,26 +166,20 @@ async function loadMessages(){
  }catch(error){list.textContent=error.message}
 }
 async function announcementsPage(){
- $("pageContent").innerHTML=heading("الإعلانات","انشر إعلانًا عامًا أو خصّصه لفصل من الفصول المرتبطة بحسابك.")+
- '<div class="content-grid"><section class="panel"><h3>إنشاء إعلان جديد</h3><form id="announcementForm" class="stack"><div><label>نطاق الإعلان</label><select id="announcementClass"><option value="all">كل المنظومة</option>'+account.classes.map(c=>'<option value="'+esc(c)+'">فصل '+esc(classLabel(c))+'</option>').join("")+'</select></div><div><label>عنوان الإعلان</label><input id="announcementTitle" maxlength="160" placeholder="عنوان واضح ومختصر"></div><div><label>نص الإعلان</label><textarea id="announcementBody" maxlength="3000" placeholder="اكتب تفاصيل الإعلان"></textarea></div><div><label>صورة أو بوستر (اختياري)</label><input id="announcementImage" type="file" accept="image/jpeg,image/png,image/webp"><p class="helper-text">JPG أو PNG أو WEBP، بحد أقصى 5 ميجابايت.</p></div><button class="primary-action" type="submit">نشر الإعلان</button><p id="announcementStatus" class="form-status"></p></form></section><section class="panel"><div class="panel-header"><h3>الإعلانات المنشورة</h3><button id="reloadAnnouncements" class="secondary-action" type="button">تحديث</button></div><div id="announcementList" class="list-stack">جارٍ تحميل الإعلانات...</div></section></div>';
+ $("pageContent").innerHTML=heading("الإعلانات","انشر إعلانًا نصيًا عامًا أو خصّصه لفصل من الفصول المرتبطة بحسابك.")+
+ '<div class="content-grid"><section class="panel"><h3>إنشاء إعلان نصي</h3><form id="announcementForm" class="stack"><div><label>نطاق الإعلان</label><select id="announcementClass"><option value="all">كل المنظومة</option>'+account.classes.map(c=>'<option value="'+esc(c)+'">فصل '+esc(classLabel(c))+'</option>').join("")+'</select></div><div><label>عنوان الإعلان</label><input id="announcementTitle" maxlength="160" placeholder="عنوان واضح ومختصر"></div><div><label>نص الإعلان</label><textarea id="announcementBody" maxlength="3000" placeholder="اكتب تفاصيل الإعلان"></textarea></div><p class="helper-text">الإعلانات النصية تظهر في جرس الإشعارات. نشر الصور والبوسترات متاح لمايسترو فقط.</p><button class="primary-action" type="submit">نشر الإعلان النصي</button><p id="announcementStatus" class="form-status"></p></form></section><section class="panel"><div class="panel-header"><h3>الإعلانات المنشورة</h3><button id="reloadAnnouncements" class="secondary-action" type="button">تحديث</button></div><div id="announcementList" class="list-stack">جارٍ تحميل الإعلانات...</div></section></div>';
  $("announcementForm").addEventListener("submit",publishAnnouncement);
  $("reloadAnnouncements").addEventListener("click",loadAnnouncements);
  await loadAnnouncements();
 }
 async function publishAnnouncement(event){
- event.preventDefault();const status=$("announcementStatus"),file=$("announcementImage").files?.[0];
+ event.preventDefault();
  try{
   const title=$("announcementTitle").value.trim(),body=$("announcementBody").value.trim();
-  if(!title&&!body&&!file)throw Error("اكتب عنوانًا أو نصًا أو أرفق صورة.");
-  let image_id=null;if(file){showStatus("announcementStatus","جارٍ رفع الصورة...");image_id=await uploadAnnouncementImage(file)}
-  await api("/api/announcements",{method:"POST",body:JSON.stringify({class_id:$("announcementClass").value,title,body,image_id})});
-  $("announcementForm").reset();showStatus("announcementStatus","تم نشر الإعلان بنجاح.");await loadAnnouncements();await refreshNotifications();
+  if(!title&&!body)throw Error("اكتب عنوان الإعلان أو نصه.");
+  await api("/api/announcements",{method:"POST",body:JSON.stringify({class_id:$("announcementClass").value,title,body})});
+  $("announcementForm").reset();showStatus("announcementStatus","تم نشر الإعلان النصي بنجاح، وسيظهر في جرس الإشعارات.");await loadAnnouncements();await refreshNotifications();
  }catch(error){showStatus("announcementStatus",error.message,true)}
-}
-async function uploadAnnouncementImage(file){
- if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>5*1024*1024)throw Error("اختر صورة JPG أو PNG أو WEBP لا تتجاوز 5 ميجابايت.");
- const response=await fetch(API+"/api/announcements/image",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":file.type},body:file});
- const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"تعذر رفع صورة الإعلان.");return data.image_id;
 }
 async function loadAnnouncements(){
  const list=$("announcementList");if(!list)return;list.innerHTML=empty("جارٍ تحميل الإعلانات...");
