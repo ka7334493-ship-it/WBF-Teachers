@@ -182,3 +182,19 @@ tr:last-child td{border-bottom:0}
  .content-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(88%,1fr);overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:4px;padding-bottom:8px}
  .content-grid>.panel{scroll-snap-align:start;min-width:0}
 }
+
+
+/* Calm, minimal teacher sign-in */
+.login-screen{min-height:100vh;display:grid;grid-template-columns:1fr;background:radial-gradient(ellipse at 50% 0%,#1c3445 0%,#101a29 55%,#0e1724 100%)}
+.login-art{display:none}
+.login-form-side{min-height:100vh;display:grid;place-items:center;padding:24px;background:transparent}
+.login-card{width:min(100%,390px);padding:34px;border:1px solid rgba(211,226,242,.1);border-radius:20px;background:rgba(21,34,52,.94);box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.login-card .login-brand{margin-bottom:30px}
+.login-card .eyebrow{display:block;margin-bottom:7px;letter-spacing:0}
+.login-card h2{margin:0;font-size:1.55rem}
+.login-card>p.muted{margin:7px 0 23px;font-size:.84rem;line-height:1.8}
+.login-card label{margin:13px 0 6px}
+.login-card input{padding:13px 14px}
+.login-submit{margin-top:20px}
+.login-note{justify-content:center;margin-top:10px;font-size:.7rem}
+@media(max-width:480px){.login-form-side{padding:18px}.login-card{padding:25px 21px;border-radius:17px}}
