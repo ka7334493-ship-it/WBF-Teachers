@@ -71,7 +71,7 @@ async function login(event){
  }catch(error){showStatus("loginError",error.message,true)}
  finally{btn.disabled=false;btn.innerHTML='دخول إلى البوابة <span>←</span>'}
 }
-function logout(){
+function logout(){if(teacherChatTimer)clearInterval(teacherChatTimer);
  clearInterval(notificationTimer);clearInterval(clockTimer);token="";account=null;activeClass="";notifications=[];revokeBlobs();
  $("appShell").hidden=true;$("loginScreen").hidden=false;$("username").value="";$("password").value="";showStatus("loginError","");
 }
