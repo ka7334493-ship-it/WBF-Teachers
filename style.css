@@ -238,3 +238,4 @@ tr:last-child td{border-bottom:0}
 .wbf-chat-list-note{padding:12px;color:var(--muted,#a4aabd);font-size:13px}
 @media(max-width:760px){.wbf-chat-layout{grid-template-columns:1fr;min-height:0}.wbf-chat-sidebar{border-left:0;border-bottom:1px solid var(--line,#ffffff18)}.wbf-chat-contact-list{max-height:210px}.wbf-chat-blocks{margin-top:0}.wbf-chat-messages{min-height:250px;max-height:48vh}.wbf-chat-bubble{max-width:90%}.wbf-chat-compose{position:sticky;bottom:0;background:var(--panel,#171b2b)}}
 .wbf-chat-empty-message{padding:18px;text-align:center;color:var(--muted,#a4aabd);line-height:1.7}
+.wbf-chat-hide{display:block;margin-top:7px;padding:2px 0;border:0;background:transparent;color:inherit;opacity:.65;font:inherit;font-size:10px;cursor:pointer}.wbf-chat-bubble.mine .wbf-chat-hide{color:#fff}
