@@ -4,7 +4,7 @@ const API=window.WBF_CONFIG?.API_URL||"";
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const classNames={"11":"1/1","12":"1/2","13":"1/3"};
-const pageNames={home:"الرئيسية",messages:"الرسائل",announcements:"الإعلانات",exams:"الامتحانات",results:"النتائج",files:"ملفات الفصل",upload:"رفع ملف",calculator:"الآلة الحاسبة",calendar:"مواعيدي",about:"عن WBF"};
+const pageNames={home:"الرئيسية",ai:"WBF AI",announcements:"الإعلانات",exams:"الامتحانات",results:"النتائج",files:"ملفات الفصل",upload:"رفع ملف",calculator:"الآلة الحاسبة",calendar:"مواعيدي",about:"عن WBF"};
 let token="",account=null,activeClass="",currentPage="home",questionCount=0,selectedRecipient=null,notifications=[],angleMode="DEG",blobUrls=[];
 let notificationTimer=null,clockTimer=null;
 function showStatus(id,message,error=false){const el=$(id);if(!el)return;el.textContent=message||"";el.classList.toggle("error",!!error)}
@@ -86,7 +86,7 @@ async function refreshNotifications(){
   const key="wbf_teacher_notifications_"+account.id+"_"+activeClass;
   const seen=localStorage.getItem(key);
   $("bellDot").hidden=!(latest&&latest!==seen);
-  $("messageNavDot").hidden=!incoming.length;
+
   $("notificationList").innerHTML=notifications.length?notifications.map(n=>'<article class="notice-item"><small>'+esc(n.kind)+' · '+esc(n.created_at||"")+'</small><b>'+esc(n.title||"")+'</b><p>'+esc(n.body||"")+'</p><small>'+esc(n.sender_name||"")+'</small></article>').join(""):empty("لا توجد إعلانات نصية أو رسائل لهذا الفصل.");
  }catch(error){$("notificationList").innerHTML=empty("تعذر تحميل الإشعارات: "+error.message)}
 }
@@ -99,7 +99,7 @@ async function renderPage(){
  area.innerHTML='<div class="panel">'+empty("جارٍ تحميل الصفحة...")+'</div>';
  try{
   if(currentPage==="home")await homePage();
-  else if(currentPage==="messages")await messagesPage();
+  else if(currentPage==="ai")aiPage();
   else if(currentPage==="announcements")await announcementsPage();
   else if(currentPage==="exams")await examsPage();
   else if(currentPage==="results")await resultsPage();
@@ -119,7 +119,7 @@ async function homePage(){
  '<section class="hero-panel"><div><span class="eyebrow-small">أهلاً بك في WBF</span><h2>مرحبًا أستاذ '+esc(account.display_name)+'</h2><p>مساحتك التعليمية جاهزة. تابع طلابك، أنشئ تقييماتك، وشارك الملفات والإعلانات بسهولة.</p></div><div class="hero-badge">W</div></section>'+
  '<div class="ticker"><span class="ticker-track">'+(ticker.length?ticker.map(a=>esc(a.title||a.body||"إعلان")).join("　　◆　　"):"أهلاً بك في بوابة المعلمين — كل أدواتك في مكان واحد.")+'</span></div>'+
  '<div class="quick-grid">'+
- '<button class="quick-card" data-go="messages"><span>✉</span><b>تواصل مع الطلاب</b><small>رسائل الفصل والرسائل الخاصة</small></button>'+
+ '<button class="quick-card" data-go="ai"><span>✦</span><b>WBF AI</b><small>مساعد ذكي للتدريس والتعلّم</small></button>'+
  '<button class="quick-card" data-go="exams"><span>▣</span><b>إنشاء امتحان</b><small>اختبارات اختيار من متعدد</small></button>'+
  '<button class="quick-card" data-go="upload"><span>↑</span><b>رفع ملفات</b><small>نشر ملفات PDF للفصل</small></button>'+
  '<button class="quick-card" data-go="results"><span>▥</span><b>متابعة النتائج</b><small>درجات الطلاب وأداؤهم</small></button>'+
@@ -320,4 +320,24 @@ $("menuToggle").addEventListener("click",()=>{$("sidebar").classList.add("open")
 $("sidebarShade").addEventListener("click",()=>{$("sidebar").classList.remove("open");$("sidebarShade").hidden=true});
 $("bellButton").addEventListener("click",toggleNotifications);
 $("closeNotifications").addEventListener("click",toggleNotifications);
+
+let teacherAiMessages=[];
+function aiPage(){
+ $("pageContent").innerHTML=heading("WBF AI","مساعد ذكي يساعدك في الشرح والتحضير وصناعة الأفكار.")+
+ '<section class="wbf-ai-shell"><header class="wbf-ai-welcome"><div class="wbf-ai-orb">AI</div><div><b>أهلاً بك في WBF AI</b><p>حضّر شرحًا أو سؤالًا أو نشاطًا تعليميًا في دقائق.</p></div><button type="button" id="wbfAiClear" class="wbf-ai-clear">محادثة جديدة</button></header><div id="wbfAiMessages" class="wbf-ai-messages"></div><div id="wbfAiError" class="wbf-ai-error" role="status"></div><form id="wbfAiForm" class="wbf-ai-compose"><textarea id="wbfAiInput" rows="1" maxlength="5000" placeholder="اكتب طلبك هنا..." required></textarea><button id="wbfAiSend" type="submit">إرسال</button></form><div class="wbf-ai-footnote">راجع الأسئلة والإجابات قبل استخدامها في التقييمات أو المواد الدراسية.</div></section>';
+ const list=$("wbfAiMessages");
+ if(!teacherAiMessages.length){const welcome=document.createElement("div");welcome.className="wbf-ai-bubble assistant";welcome.textContent="أهلاً يا أستاذ! أقدر أساعدك في تبسيط الدروس، إعداد أمثلة وأسئلة تدريبية، وتجهيز مراجعات للطلاب.";list.appendChild(welcome);
+  const prompts=document.createElement("div");prompts.className="wbf-ai-prompts";["جهّز لي أسئلة على درس","بسّط شرح مفهوم صعب","اعمل خطة مراجعة قصيرة"].forEach(label=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{$("wbfAiInput").value=label;$("wbfAiInput").focus()};prompts.appendChild(b)});list.appendChild(prompts)}
+ teacherAiMessages.forEach(m=>{const el=document.createElement("div");el.className="wbf-ai-bubble "+m.role;el.textContent=m.content;list.appendChild(el)});list.scrollTop=list.scrollHeight;
+ $("wbfAiClear").onclick=()=>{teacherAiMessages=[];aiPage()};
+ $("wbfAiForm").addEventListener("submit",sendTeacherAiMessage);
+}
+async function sendTeacherAiMessage(e){
+ e.preventDefault();const input=$("wbfAiInput"),error=$("wbfAiError"),content=input.value.trim();if(!content||$("wbfAiSend").disabled)return;
+ teacherAiMessages.push({role:"user",content});input.value="";error.textContent="";aiPage();$("wbfAiSend").disabled=true;$("wbfAiSend").textContent="...";
+ try{const d=await api("/api/ai/chat",{method:"POST",body:JSON.stringify({messages:teacherAiMessages.slice(-12)})});teacherAiMessages.push({role:"assistant",content:d.answer||"لم تصلني إجابة واضحة."})}
+ catch(err){$("wbfAiError").textContent=err.message||"تعذر الاتصال بالمساعد."}
+ finally{aiPage();$("wbfAiSend").disabled=false;$("wbfAiSend").textContent="إرسال"}
+}
+
 })();
