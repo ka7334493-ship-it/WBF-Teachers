@@ -129,88 +129,29 @@ async function homePage(){
  await loadImages($("homeImageAds"));
  $("pageContent").querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.go)));
 }
-let teacherChatContact=null,teacherChatTab="chats",teacherChatTimer=null;
-let teacherChatSubPage="inbox",teacherChatContactsCache=[];
-async function messagesPage(){
- if(teacherChatTimer)clearInterval(teacherChatTimer);
- teacherChatContact=null;teacherChatTab="chats";teacherChatSubPage="inbox";
- await renderTeacherChatPage();
- teacherChatTimer=setInterval(()=>{if(currentPage==="messages"&&teacherChatSubPage==="chat"&&teacherChatContact)loadTeacherActiveChat()},10000);
-}
+let teacherChatContact=null,teacherChatTimer=null,teacherChatContactsCache=[],teacherChatLastSignature="",teacherChatLoadBusy=false,teacherChatSubPage="inbox";
+async function messagesPage(){if(teacherChatTimer)clearInterval(teacherChatTimer);teacherChatContact=null;teacherChatSubPage="inbox";teacherChatLastSignature="";teacherChatLoadBusy=false;await renderTeacherChatPage();teacherChatTimer=setInterval(()=>{if(currentPage==="messages"&&teacherChatSubPage==="chat"&&teacherChatContact)loadTeacherActiveChat(false)},15000)}
 async function renderTeacherChatPage(){
- const root=$("pageContent");if(!root)return;
- if(teacherChatSubPage==="chat"){await renderTeacherChatThread();return}
- if(teacherChatSubPage==="add"){renderTeacherChatAddPage();return}
- if(teacherChatSubPage==="privacy"){await renderTeacherChatPrivacyPage();return}
- const contacts=await fetchTeacherChatContacts();
- if(teacherChatSubPage==="contacts"){
-  root.innerHTML=heading("جهات الاتصال","قائمة الطلاب الذين أضفتهم إلى جهات اتصالك.")+
-   '<section class="wbf-chat-page"><div class="wbf-chat-pagebar"><button class="secondary-action" id="teacherChatBackInbox">رجوع للمحادثات</button><button class="primary-action" id="teacherChatAddNew">＋ إضافة طالب</button></div><div class="wbf-chat-list" id="teacherChatPageList">'+teacherChatContactRows(contacts,true)+'</div></section>';
-  $("teacherChatBackInbox").onclick=()=>{teacherChatSubPage="inbox";renderTeacherChatPage()};
-  $("teacherChatAddNew").onclick=()=>{teacherChatSubPage="add";renderTeacherChatPage()};
-  bindTeacherChatContactActions(root,contacts);return;
- }
- root.innerHTML=heading("التواصل","محادثاتك الخاصة مع الطلاب.")+
-  '<section class="wbf-chat-page"><div class="wbf-chat-pagebar"><label class="wbf-chat-search"><span>⌕</span><input id="teacherChatSearch" placeholder="ابحث عن طالب..." autocomplete="off"></label><button class="primary-action" id="teacherChatAddNew">＋ محادثة جديدة</button></div><div class="wbf-chat-list" id="teacherChatPageList">'+(contacts.length?teacherChatContactRows(contacts,false):empty("لا توجد محادثات بعد. أضف طالبًا لبدء التواصل."))+'</div><div class="wbf-chat-shortcuts"><button class="secondary-action" id="teacherChatContactsPage">جهات الاتصال</button><button class="secondary-action" id="teacherChatPrivacyPage">الخصوصية والمحظورون</button></div></section>';
- $("teacherChatAddNew").onclick=()=>{teacherChatSubPage="add";renderTeacherChatPage()};
- $("teacherChatContactsPage").onclick=()=>{teacherChatSubPage="contacts";renderTeacherChatPage()};
- $("teacherChatPrivacyPage").onclick=()=>{teacherChatSubPage="privacy";renderTeacherChatPage()};
- $("teacherChatSearch").addEventListener("input",e=>{const q=e.target.value.trim().toLowerCase();$("teacherChatPageList").innerHTML=teacherChatContactRows(contacts.filter(c=>[c.contact_name,c.account_name,c.username].join(" ").toLowerCase().includes(q)),false);bindTeacherChatContactActions($("teacherChatPageList"),contacts)});
- bindTeacherChatContactActions(root,contacts);
+ const root=$("pageContent");if(!root)return;if(teacherChatSubPage==="chat"){await renderTeacherChatThread();return}
+ let contacts=[];try{const d=await api("/api/contacts?class_id="+encodeURIComponent(activeClass));contacts=d.contacts||[];teacherChatContactsCache=contacts}catch(e){root.innerHTML=heading("التواصل","تعذر تحميل المحادثات")+empty(e.message);return}
+ root.innerHTML=heading("التواصل","مساحة بسيطة لمحادثاتك مع الطلاب.")+'<section class="wbf-messenger"><header class="wbf-messenger-head"><div><b>المحادثات</b><small>رسائلك الخاصة مع الطلاب</small></div><button type="button" class="primary-action" id="teacherChatToggleAdd">＋ محادثة جديدة</button></header><form id="teacherChatAddForm" class="wbf-messenger-add" hidden><input id="teacherContactUsername" minlength="2" maxlength="40" placeholder="اسم المستخدم للطالب" autocomplete="off" required><input id="teacherContactName" maxlength="60" placeholder="اسم اختياري لجهة الاتصال"><button type="submit" class="primary-action">إضافة</button><p id="teacherContactStatus" role="status"></p></form><label class="wbf-messenger-search"><span>⌕</span><input id="teacherChatSearch" placeholder="ابحث في محادثاتك" autocomplete="off"></label><div class="wbf-messenger-list" id="teacherChatPageList">'+(contacts.length?teacherChatContactRows(contacts):empty("لا توجد محادثات بعد. ابدأ محادثة جديدة من الزر بالأعلى."))+'</div></section>';
+ $("teacherChatToggleAdd").onclick=()=>{const form=$("teacherChatAddForm");form.hidden=!form.hidden;if(!form.hidden)$("teacherContactUsername").focus()};$("teacherChatAddForm").addEventListener("submit",addTeacherContact);
+ $("teacherChatSearch").addEventListener("input",e=>{const q=e.target.value.trim().toLowerCase(),filtered=contacts.filter(c=>[c.contact_name,c.account_name,c.username].join(" ").toLowerCase().includes(q));$("teacherChatPageList").innerHTML=filtered.length?teacherChatContactRows(filtered):empty("لا توجد نتائج مطابقة.");bindTeacherChatContactActions($("teacherChatPageList"),filtered)});
+ bindTeacherChatContactActions($("teacherChatPageList"),contacts);
 }
-async function fetchTeacherChatContacts(){
- try{const d=await api("/api/contacts?class_id="+encodeURIComponent(activeClass));teacherChatContactsCache=d.contacts||[];return teacherChatContactsCache}
- catch(e){$("pageContent").innerHTML=heading("التواصل","تعذر تحميل جهات الاتصال")+empty(e.message);return []}
-}
-function teacherChatContactRows(contacts,withActions){
- return contacts.length?contacts.map(c=>'<article class="wbf-chat-contact-row"><button type="button" class="wbf-chat-contact-open" data-tchat-open="'+esc(c.id)+'"><span class="wbf-chat-avatar">'+esc((c.contact_name||c.account_name||c.username||"؟").trim().charAt(0))+'</span><span class="wbf-chat-contact-text"><b>'+esc(c.contact_name||c.account_name||c.username)+'</b><small>@'+esc(c.username)+'</small></span><span class="wbf-chat-row-arrow">‹</span></button>'+(withActions?'<div class="wbf-chat-contact-actions"><button type="button" data-tchat-rename="'+esc(c.id)+'">تعديل الاسم</button><button type="button" data-tchat-remove="'+esc(c.id)+'">حذف</button></div>':"")+'</article>').join(""):empty("لا توجد جهات اتصال حتى الآن.");
-}
-function bindTeacherChatContactActions(root,contacts){
- root?.querySelectorAll("[data-tchat-open]").forEach(b=>b.onclick=()=>{teacherChatContact=contacts.find(c=>c.id===b.dataset.tchatOpen)||null;teacherChatSubPage="chat";renderTeacherChatPage()});
- root?.querySelectorAll("[data-tchat-rename]").forEach(b=>b.onclick=()=>renameTeacherContact(b.dataset.tchatRename,contacts));
- root?.querySelectorAll("[data-tchat-remove]").forEach(b=>b.onclick=()=>removeTeacherContact(b.dataset.tchatRemove));
-}
-function renderTeacherChatAddPage(){
- $("pageContent").innerHTML=heading("إضافة جهة اتصال","أضف طالبًا من الفصول المرتبطة بحسابك.")+
- '<section class="wbf-chat-page"><button class="secondary-action" id="teacherChatAddBack">← رجوع</button><form id="teacherAddContactForm" class="wbf-chat-form"><div class="wbf-chat-form-icon">＋</div><h2>إضافة طالب جديد</h2><label>اسم المستخدم</label><input id="teacherContactUsername" placeholder="اكتب اسم المستخدم للطالب" required minlength="2" maxlength="40" autocomplete="off"><label>اسم يظهر عندك (اختياري)</label><input id="teacherContactName" placeholder="اسم الطالب عندك" maxlength="60"><small class="helper-text">يمكنك التواصل مع طلاب الفصول المرتبطة بحسابك فقط.</small><button class="primary-action" type="submit">إضافة جهة الاتصال</button><p id="teacherContactStatus" class="form-status"></p></form></section>';
- $("teacherChatAddBack").onclick=()=>{teacherChatSubPage="inbox";renderTeacherChatPage()};
- $("teacherAddContactForm").addEventListener("submit",addTeacherContact);
-}
-async function renderTeacherChatPrivacyPage(){
- let blocks=[];try{const d=await api("/api/blocks");blocks=d.blocks||[]}catch(e){}
- $("pageContent").innerHTML=heading("الخصوصية","إدارة الطلاب المحظورين.")+
- '<section class="wbf-chat-page"><button class="secondary-action" id="teacherChatPrivacyBack">← رجوع</button><div class="wbf-chat-settings-card"><h2>الأشخاص المحظورون</h2><p class="helper-text">يمكنك إلغاء الحظر في أي وقت.</p><div id="teacherBlocksArea">'+(blocks.length?blocks.map(x=>'<div class="wbf-block-row">@'+esc(x.username)+' <button type="button" data-tchat-unblock="'+esc(x.blocked_id)+'">إلغاء الحظر</button></div>').join(""):empty("لا يوجد أشخاص محظورون."))+'</div></div></section>';
- $("teacherChatPrivacyBack").onclick=()=>{teacherChatSubPage="inbox";renderTeacherChatPage()};
- $("teacherBlocksArea").querySelectorAll("[data-tchat-unblock]").forEach(b=>b.onclick=async()=>{try{await api("/api/blocks/"+encodeURIComponent(b.dataset.tchatUnblock),{method:"DELETE"});await renderTeacherChatPrivacyPage()}catch(e){alert(e.message)}});
-}
+function teacherChatContactRows(contacts){return contacts.map(c=>'<button type="button" class="wbf-messenger-contact" data-tchat-open="'+esc(c.id)+'"><span class="wbf-messenger-avatar">'+esc((c.contact_name||c.account_name||c.username||"؟").trim().charAt(0))+'</span><span class="wbf-messenger-contact-copy"><b>'+esc(c.contact_name||c.account_name||c.username)+'</b><small>@'+esc(c.username)+'</small></span><span class="wbf-messenger-arrow">‹</span></button>').join("")}
+function bindTeacherChatContactActions(root,contacts){root?.querySelectorAll("[data-tchat-open]").forEach(b=>b.onclick=()=>{teacherChatContact=contacts.find(c=>String(c.id)===String(b.dataset.tchatOpen))||null;teacherChatSubPage="chat";teacherChatLastSignature="";renderTeacherChatPage()})}
 async function renderTeacherChatThread(){
  const c=teacherChatContact;if(!c){teacherChatSubPage="inbox";await renderTeacherChatPage();return}
- $("pageContent").innerHTML='<section class="wbf-chat-thread-page"><header class="wbf-chat-thread-nav"><button type="button" class="secondary-action" id="teacherChatThreadBack">→</button><span class="wbf-chat-avatar">'+esc((c.contact_name||c.account_name||c.username||"؟").trim().charAt(0))+'</span><div><b>'+esc(c.contact_name||c.account_name||c.username)+'</b><small>@'+esc(c.username)+'</small></div><button type="button" class="danger-action" id="teacherBlockChat">حظر</button></header><div id="teacherChatMain" class="wbf-chat-thread-body"></div></section>';
- $("teacherChatThreadBack").onclick=()=>{teacherChatSubPage="inbox";renderTeacherChatPage()};
- $("teacherBlockChat").onclick=async()=>{if(!confirm("حظر هذا الطالب؟"))return;try{await api("/api/blocks",{method:"POST",body:JSON.stringify({user_id:c.id})});teacherChatContact=null;teacherChatSubPage="inbox";await renderTeacherChatPage()}catch(e){alert(e.message)}};
- await loadTeacherActiveChat();
+ $("pageContent").innerHTML='<section class="wbf-messenger-thread"><header class="wbf-messenger-thread-head"><button type="button" class="wbf-messenger-back" id="teacherChatThreadBack" aria-label="رجوع">→</button><span class="wbf-messenger-avatar">'+esc((c.contact_name||c.account_name||c.username||"؟").trim().charAt(0))+'</span><div><b>'+esc(c.contact_name||c.account_name||c.username)+'</b><small>@'+esc(c.username)+'</small></div><button type="button" class="wbf-messenger-more" id="teacherBlockChat">حظر</button></header><div class="wbf-messenger-body"><div id="teacherPrivateMessages" class="wbf-messenger-messages">'+empty("جارٍ تحميل الرسائل...")+'</div><form id="teacherPrivateChatForm" class="wbf-messenger-compose"><textarea id="teacherPrivateChatBody" rows="1" maxlength="3000" placeholder="اكتب رسالة..." required></textarea><button class="primary-action" type="submit">إرسال</button></form></div></section>';
+ $("teacherChatThreadBack").onclick=()=>{teacherChatSubPage="inbox";teacherChatContact=null;teacherChatLastSignature="";renderTeacherChatPage()};$("teacherBlockChat").onclick=async()=>{if(!confirm("حظر هذا الطالب؟"))return;try{await api("/api/blocks",{method:"POST",body:JSON.stringify({user_id:c.id})});teacherChatContact=null;teacherChatSubPage="inbox";await renderTeacherChatPage()}catch(e){alert(e.message)}};
+ $("teacherPrivateChatForm").addEventListener("submit",sendTeacherPrivateChat);await loadTeacherActiveChat(true);
 }
-async function loadTeacherChatWorkspace(){await renderTeacherChatPage()}
-async function addTeacherContact(e){
- e.preventDefault();const status=$("teacherContactStatus");
- try{const d=await api("/api/contacts",{method:"POST",body:JSON.stringify({username:$("teacherContactUsername").value.trim(),display_name:$("teacherContactName").value.trim(),class_id:activeClass})});teacherChatContact=d.contact;teacherChatSubPage="chat";await renderTeacherChatPage()}
- catch(err){if(status)status.textContent=err.message}
-}
-async function renameTeacherContact(id,contacts){const c=contacts.find(x=>x.id===id),name=prompt("اكتب الاسم الجديد:",c?.contact_name||c?.account_name||"");if(!name?.trim())return;try{await api("/api/contacts/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({display_name:name.trim()})});await loadTeacherChatWorkspace()}catch(e){alert(e.message)}}
-async function removeTeacherContact(id){if(!confirm("حذف جهة الاتصال من قائمتك؟ لن تُحذف الرسائل السابقة."))return;try{await api("/api/contacts/"+encodeURIComponent(id),{method:"DELETE"});if(teacherChatContact?.id===id)teacherChatContact=null;await loadTeacherChatWorkspace()}catch(e){alert(e.message)}}
-function teacherChatBubble(m){const mine=m.sender_id===account.id;return '<article class="wbf-chat-bubble '+(mine?"mine":"")+'"><p>'+esc(m.body)+'</p><small>'+(mine?"أنت":esc(m.sender_name||"طالب"))+' · '+esc(m.created_at||"")+'</small><button type="button" class="wbf-chat-hide" data-teacher-hide-message="'+esc(m.id)+'">إخفاء</button></article>'}
-function bindTeacherChatHideButtons(root){root?.querySelectorAll("[data-teacher-hide-message]").forEach(b=>b.addEventListener("click",async()=>{if(!confirm("إخفاء الرسالة من حسابك فقط؟"))return;try{await api("/api/messages/"+encodeURIComponent(b.dataset.teacherHideMessage),{method:"DELETE"});await loadTeacherActiveChat()}catch(e){alert(e.message)}}))}
-async function loadTeacherActiveChat(){
- const c=teacherChatContact,main=$("teacherChatMain");if(!c||!main)return;
- try{
-  const d=await api("/api/messages?class_id="+encodeURIComponent(activeClass)+"&with="+encodeURIComponent(c.id)),rows=d.messages||[];
-  main.innerHTML='<div id="teacherPrivateMessages" class="wbf-chat-messages">'+(rows.length?rows.map(teacherChatBubble).join(""):empty("ابدأ أول محادثة مع الطالب."))+'</div><form id="teacherPrivateChatForm" class="wbf-chat-compose"><textarea id="teacherPrivateChatBody" rows="2" maxlength="3000" placeholder="اكتب رسالتك..." required></textarea><button class="primary-action" type="submit">إرسال</button></form>';
-  const box=$("teacherPrivateMessages");bindTeacherChatHideButtons(box);box.scrollTop=box.scrollHeight;
-  $("teacherPrivateChatForm").addEventListener("submit",sendTeacherPrivateChat);
- }catch(e){main.innerHTML=empty(e.message)}
-}
-async function sendTeacherPrivateChat(e){e.preventDefault();const body=$("teacherPrivateChatBody").value.trim(),b=e.submitter;if(!body||!teacherChatContact)return;b.disabled=true;try{await api("/api/messages",{method:"POST",body:JSON.stringify({class_id:activeClass,recipient_id:teacherChatContact.id,body})});await loadTeacherActiveChat();await refreshNotifications()}catch(err){alert(err.message)}finally{b.disabled=false}}
-async function sendTeacherClassChat(e){e.preventDefault();const body=$("teacherClassChatBody").value.trim(),b=e.submitter;if(!body)return;b.disabled=true;try{await api("/api/messages",{method:"POST",body:JSON.stringify({class_id:activeClass,body})});await loadTeacherChatWorkspace();await refreshNotifications()}catch(err){alert(err.message)}finally{b.disabled=false}}
+async function addTeacherContact(e){e.preventDefault();const status=$("teacherContactStatus");try{const d=await api("/api/contacts",{method:"POST",body:JSON.stringify({username:$("teacherContactUsername").value.trim(),display_name:$("teacherContactName").value.trim(),class_id:activeClass})});teacherChatContact=d.contact;teacherChatSubPage="chat";teacherChatLastSignature="";await renderTeacherChatPage()}catch(err){if(status)status.textContent=err.message}}
+function teacherChatBubble(m){const mine=String(m.sender_id)===String(account.id);return '<article class="wbf-messenger-bubble '+(mine?"mine":"")+'"><p>'+esc(m.body)+'</p><small>'+(mine?"أنت":esc(m.sender_name||"طالب"))+' · '+esc(m.created_at||"")+'</small><button type="button" class="wbf-chat-hide" data-teacher-hide-message="'+esc(m.id)+'">إخفاء</button></article>'}
+function bindTeacherChatHideButtons(root){root?.querySelectorAll("[data-teacher-hide-message]").forEach(b=>b.onclick=async()=>{if(!confirm("إخفاء الرسالة من حسابك فقط؟"))return;try{await api("/api/messages/"+encodeURIComponent(b.dataset.teacherHideMessage),{method:"DELETE"});teacherChatLastSignature="";await loadTeacherActiveChat(true)}catch(e){alert(e.message)}})}
+async function loadTeacherActiveChat(force=false){const c=teacherChatContact,box=$("teacherPrivateMessages");if(!c||!box||teacherChatLoadBusy)return;teacherChatLoadBusy=true;try{const d=await api("/api/messages?class_id="+encodeURIComponent(activeClass)+"&with="+encodeURIComponent(c.id)),rows=d.messages||[],signature=rows.map(m=>[m.id,m.sender_id,m.body,m.created_at].join("|")).join("~");if(!force&&signature===teacherChatLastSignature)return;const target=$("teacherPrivateMessages");if(!target)return;const nearBottom=target.scrollHeight-target.scrollTop-target.clientHeight<100;target.innerHTML=rows.length?rows.map(teacherChatBubble).join(""):empty("ابدأ أول رسالة مع الطالب.");bindTeacherChatHideButtons(target);teacherChatLastSignature=signature;if(force||nearBottom)target.scrollTop=target.scrollHeight}catch(e){const target=$("teacherPrivateMessages");if(target)target.innerHTML=empty(e.message)}finally{teacherChatLoadBusy=false}}
+async function sendTeacherPrivateChat(e){e.preventDefault();const input=$("teacherPrivateChatBody"),button=e.submitter,body=input?.value.trim();if(!body||!teacherChatContact||!button)return;button.disabled=true;try{await api("/api/messages",{method:"POST",body:JSON.stringify({class_id:activeClass,recipient_id:teacherChatContact.id,body})});input.value="";teacherChatLastSignature="";await loadTeacherActiveChat(true);input.focus();await refreshNotifications()}catch(err){alert(err.message)}finally{button.disabled=false}}
 async function announcementsPage(){
  $("pageContent").innerHTML=heading("الإعلانات","انشر إعلانًا نصيًا عامًا أو خصّصه لفصل من الفصول المرتبطة بحسابك.")+
  '<div class="content-grid"><section class="panel"><h3>إنشاء إعلان نصي</h3><form id="announcementForm" class="stack"><div><label>نطاق الإعلان</label><select id="announcementClass"><option value="all">كل المنظومة</option>'+account.classes.map(c=>'<option value="'+esc(c)+'">فصل '+esc(classLabel(c))+'</option>').join("")+'</select></div><div><label>عنوان الإعلان</label><input id="announcementTitle" maxlength="160" placeholder="عنوان واضح ومختصر"></div><div><label>نص الإعلان</label><textarea id="announcementBody" maxlength="3000" placeholder="اكتب تفاصيل الإعلان"></textarea></div><p class="helper-text">الإعلانات النصية تظهر في جرس الإشعارات. نشر الصور والبوسترات متاح لمايسترو فقط.</p><button class="primary-action" type="submit">نشر الإعلان النصي</button><p id="announcementStatus" class="form-status"></p></form></section><section class="panel"><div class="panel-header"><h3>الإعلانات المنشورة</h3><button id="reloadAnnouncements" class="secondary-action" type="button">تحديث</button></div><div id="announcementList" class="list-stack">جارٍ تحميل الإعلانات...</div></section></div>';
