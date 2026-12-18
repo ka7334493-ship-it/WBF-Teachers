@@ -299,3 +299,10 @@ tr:last-child td{border-bottom:0}
 .wbf-ai-compose button{min-height:48px;border:0;border-radius:13px;padding:0 19px;background:linear-gradient(120deg,var(--accent),#87e2ca);color:#10212b;font-weight:900}
 .wbf-ai-error{padding:0 14px;color:#ff9ca5;font-size:.82rem}.wbf-ai-footnote{padding:0 15px 12px;color:var(--muted);font-size:.72rem}
 @media(max-width:600px){.wbf-ai-shell{min-height:calc(100dvh - 195px);border-radius:17px}.wbf-ai-welcome{padding:12px;gap:9px}.wbf-ai-orb{width:39px;height:39px;flex-basis:39px}.wbf-ai-welcome p{font-size:.72rem}.wbf-ai-clear{padding:8px;font-size:.7rem}.wbf-ai-messages{padding:13px}.wbf-ai-bubble{max-width:94%;font-size:.87rem}.wbf-ai-compose{padding:10px}.wbf-ai-compose button{padding:0 13px}}
+
+
+/* WBF AI live response */
+.wbf-ai-stop{min-height:48px;border:1px solid var(--line);border-radius:13px;padding:0 14px;background:#ffffff0a;color:var(--text);font-weight:800}
+.wbf-ai-bubble.is-streaming::after{content:"▋";display:inline-block;margin-inline-start:4px;animation:wbfAiCursor 1s steps(2,start) infinite}
+@keyframes wbfAiCursor{to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.wbf-ai-bubble.is-streaming::after{animation:none}}
