@@ -201,6 +201,69 @@ async function loadFiles(){
 async function downloadFile(id){
  try{const response=await fetch(API+"/api/files/"+encodeURIComponent(id)+"/download",{headers:{Authorization:"Bearer "+token}});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||"تعذر فتح الملف.")}const url=URL.createObjectURL(await response.blob());blobUrls.push(url);const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener";link.click()}catch(error){alert(error.message)}
 }
+
+let wbfPdfJsPromise = null;
+async function ensureWbfPdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  if (!wbfPdfJsPromise) wbfPdfJsPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    script.onload = () => window.pdfjsLib ? resolve(window.pdfjsLib) : reject(new Error("تعذر تحميل قارئ PDF."));
+    script.onerror = () => reject(new Error("تعذر تحميل مكتبة قراءة PDF. تحقق من الإنترنت."));
+    document.head.appendChild(script);
+  });
+  const lib = await wbfPdfJsPromise;
+  lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  return lib;
+}
+async function indexWbfPdf(fileId, onProgress = () => {}) {
+  let pdf = null;
+  try {
+    await api("/api/ai/index/start", { method: "POST", body: JSON.stringify({ file_id: fileId }) });
+    onProgress("جارٍ فتح الملف واستخراج النص...");
+    const lib = await ensureWbfPdfJs();
+    const apiBase = String(window.WBF_API || window.WBF_CONFIG?.API_URL || "").replace(/\/$/, "");
+    const tokenValue = typeof getToken === "function" ? getToken() : token;
+    const task = lib.getDocument({
+      url: apiBase + "/api/files/" + encodeURIComponent(fileId) + "/download",
+      httpHeaders: { Authorization: "Bearer " + tokenValue },
+      rangeChunkSize: 1024 * 1024,
+      disableStream: true,
+      disableAutoFetch: true
+    });
+    pdf = await task.promise;
+    let batch = [], saved = 0;
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items.map(item => item.str || "").join(" ").replace(/\s+/g, " ").trim();
+      page.cleanup();
+      if (!pageText) continue;
+      for (let offset = 0, chunkIndex = 0; offset < pageText.length; offset += 1400, chunkIndex++) {
+        batch.push({ page_number: pageNumber, chunk_index: chunkIndex, content: pageText.slice(offset, offset + 1400) });
+        if (batch.length >= 10) {
+          const result = await api("/api/ai/index/chunk", { method: "POST", body: JSON.stringify({ file_id: fileId, chunks: batch }) });
+          saved += Number(result.saved || batch.length);
+          batch = [];
+        }
+      }
+      onProgress("فهرسة الصفحات " + pageNumber + " من " + pdf.numPages + "...");
+    }
+    if (batch.length) {
+      const result = await api("/api/ai/index/chunk", { method: "POST", body: JSON.stringify({ file_id: fileId, chunks: batch }) });
+      saved += Number(result.saved || batch.length);
+    }
+    if (!saved) throw new Error("لم أجد نصًا قابلًا للاستخراج. قد يكون الملف مصوّرًا ويحتاج إلى OCR.");
+    const completed = await api("/api/ai/index/complete", { method: "POST", body: JSON.stringify({ file_id: fileId, page_count: pdf.numPages }) });
+    return { ok: true, pages: completed.page_count, chunks: completed.chunk_count };
+  } catch (error) {
+    try { await api("/api/ai/index/fail", { method: "POST", body: JSON.stringify({ file_id: fileId, error: error.message || "تعذر استخراج النص" }) }); } catch (_) {}
+    return { ok: false, error: error.message || "تعذرت فهرسة الملف." };
+  } finally {
+    try { if (pdf) await pdf.destroy(); } catch (_) {}
+  }
+}
+
 function uploadPage(){
  $("pageContent").innerHTML=heading("رفع ملف للطلاب","ارفع ملفات PDF لتظهر في مكتبة الفصل المحدد.")+
  '<section class="panel"><form id="uploadForm" class="stack"><div class="form-grid"><div class="form-field"><label>المادة</label><input id="uploadSubject" required value="'+esc(account.subject||"")+'" '+(account.subject?'readonly':'')+' placeholder="اسم المادة"></div><div class="form-field"><label>التصنيف</label><select id="uploadCategory"><option>كتب الوزارة</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>الملخصات والمراجعة</option><option>الامتحانات</option><option>أخرى</option></select></div><div class="form-field full"><label>اسم الملف</label><input id="uploadTitle" required maxlength="180" placeholder="اسم واضح للملف"></div><div class="form-field full"><label>ملف PDF</label><input id="uploadFile" type="file" accept="application/pdf,.pdf" required><p class="helper-text">الحد الأقصى 500 ميجابايت. يفضل الاتصال بشبكة مستقرة أثناء الرفع.</p></div></div><div class="form-actions"><button id="uploadButton" class="primary-action" type="submit">بدء رفع الملف</button></div><div id="uploadProgress" class="form-status"></div></form></section>';
@@ -223,8 +286,10 @@ async function uploadFile(event){
    parts.push({part_number:number,etag:result.etag});
    showStatus("uploadProgress","تم رفع "+Math.round(number/total*100)+"% ("+number+"/"+total+")");
   }
-  await api("/api/files/complete",{method:"POST",body:JSON.stringify({upload_id:init.upload_id,parts})});
-  $("uploadForm").reset();if(account.subject)$("uploadSubject").value=account.subject;showStatus("uploadProgress","تم رفع الملف ونشره لطلاب الفصل.");
+  const completed=await api("/api/files/complete",{method:"POST",body:JSON.stringify({upload_id:init.upload_id,parts})});
+  showStatus("uploadProgress","اكتمل الرفع — جارٍ فهرسة محتوى الملف...");
+  const indexed=await indexWbfPdf(completed.file_id,message=>showStatus("uploadProgress",message));
+  $("uploadForm").reset();if(account.subject)$("uploadSubject").value=account.subject;showStatus("uploadProgress",indexed.ok?"تم رفع الملف وفهرسته؛ أصبح WBF AI قادرًا على البحث فيه.":"تم رفع الملف، لكن تعذرت فهرسته: "+indexed.error,!indexed.ok);
  }catch(error){showStatus("uploadProgress",error.message,true)}
  finally{button.disabled=false}
 }
