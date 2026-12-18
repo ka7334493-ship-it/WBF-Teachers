@@ -321,24 +321,36 @@ $("sidebarShade").addEventListener("click",()=>{$("sidebar").classList.remove("o
 $("bellButton").addEventListener("click",toggleNotifications);
 $("closeNotifications").addEventListener("click",toggleNotifications);
 
-let teacherAiMessages=[];let teacherAiErrorMessage="";let teacherAiBusy=false;
+let teacherAiMessages=[];let teacherAiErrorMessage="";let teacherAiBusy=false;let teacherAiAbortController=null;
+async function streamWbfAI(messages,onText,signal){
+ const response=await fetch(API+"/api/ai/chat",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({messages,stream:true}),signal});
+ if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||"تعذر تشغيل WBF AI ("+response.status+").")}
+ if(!response.body||typeof response.body.getReader!=="function")throw Error("المتصفح لا يدعم عرض الرد المباشر.");
+ const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",answer="";
+ const readLine=line=>{if(!line.startsWith("data:"))return;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")return;let data;try{data=JSON.parse(raw)}catch(e){return}const part=typeof data.response==="string"?data.response:typeof data.text==="string"?data.text:"";if(part){answer+=part;onText(answer)}};
+ while(true){const item=await reader.read();buffer+=decoder.decode(item.value||new Uint8Array(),{stream:!item.done});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||"";lines.forEach(readLine);if(item.done){if(buffer)readLine(buffer);break}}
+ return answer;
+}
+
 function aiPage(){
  $("pageContent").innerHTML=heading("WBF AI","مساعد ذكي يساعدك في الشرح والتحضير وصناعة الأفكار.")+
- '<section class="wbf-ai-shell"><header class="wbf-ai-welcome"><div class="wbf-ai-orb">AI</div><div><b>أهلاً بك في WBF AI</b><p>حضّر شرحًا أو سؤالًا أو نشاطًا تعليميًا في دقائق.</p></div><button type="button" id="wbfAiClear" class="wbf-ai-clear">محادثة جديدة</button></header><div id="wbfAiMessages" class="wbf-ai-messages"></div><div id="wbfAiError" class="wbf-ai-error" role="status"></div><form id="wbfAiForm" class="wbf-ai-compose"><textarea id="wbfAiInput" rows="1" maxlength="5000" placeholder="اكتب طلبك هنا..." required></textarea><button id="wbfAiSend" type="submit">إرسال</button></form><div class="wbf-ai-footnote">راجع الأسئلة والإجابات قبل استخدامها في التقييمات أو المواد الدراسية.</div></section>';
- $("wbfAiError").textContent=teacherAiErrorMessage;$("wbfAiSend").disabled=teacherAiBusy;
+ '<section class="wbf-ai-shell"><header class="wbf-ai-welcome"><div class="wbf-ai-orb">AI</div><div><b>أهلاً بك في WBF AI</b><p>حضّر شرحًا أو سؤالًا أو نشاطًا تعليميًا في دقائق.</p></div><button type="button" id="wbfAiClear" class="wbf-ai-clear">محادثة جديدة</button></header><div id="wbfAiMessages" class="wbf-ai-messages"></div><div id="wbfAiError" class="wbf-ai-error" role="status"></div><form id="wbfAiForm" class="wbf-ai-compose"><textarea id="wbfAiInput" rows="1" maxlength="5000" placeholder="اكتب طلبك هنا..." required></textarea><button id="wbfAiStop" class="wbf-ai-stop" type="button" hidden>إيقاف</button><button id="wbfAiSend" type="submit">إرسال</button></form><div class="wbf-ai-footnote">راجع الأسئلة والإجابات قبل استخدامها في التقييمات أو المواد الدراسية.</div></section>';
+ $("wbfAiError").textContent=teacherAiErrorMessage;$("wbfAiSend").disabled=teacherAiBusy;$("wbfAiStop").hidden=!teacherAiBusy;
  const list=$("wbfAiMessages");
  if(!teacherAiMessages.length){const welcome=document.createElement("div");welcome.className="wbf-ai-bubble assistant";welcome.textContent="أهلاً يا أستاذ! أقدر أساعدك في تبسيط الدروس، إعداد أمثلة وأسئلة تدريبية، وتجهيز مراجعات للطلاب.";list.appendChild(welcome);
   const prompts=document.createElement("div");prompts.className="wbf-ai-prompts";["جهّز لي أسئلة على درس","بسّط شرح مفهوم صعب","اعمل خطة مراجعة قصيرة"].forEach(label=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{$("wbfAiInput").value=label;$("wbfAiInput").focus()};prompts.appendChild(b)});list.appendChild(prompts)}
- teacherAiMessages.forEach(m=>{const el=document.createElement("div");el.className="wbf-ai-bubble "+m.role;el.textContent=m.content;list.appendChild(el)});list.scrollTop=list.scrollHeight;
- $("wbfAiClear").onclick=()=>{teacherAiMessages=[];aiPage()};
+ teacherAiMessages.forEach((m,i)=>{const el=document.createElement("div");el.className="wbf-ai-bubble "+m.role;el.dataset.aiIndex=String(i);if(teacherAiBusy&&i===teacherAiMessages.length-1&&m.role==="assistant")el.classList.add("is-streaming");el.textContent=m.content;list.appendChild(el)});list.scrollTop=list.scrollHeight;
+ $("wbfAiClear").onclick=()=>{if(teacherAiAbortController)teacherAiAbortController.abort();teacherAiAbortController=null;teacherAiBusy=false;teacherAiMessages=[];aiPage()};
+ $("wbfAiStop").onclick=()=>teacherAiAbortController?.abort();
  $("wbfAiForm").addEventListener("submit",sendTeacherAiMessage);
 }
 async function sendTeacherAiMessage(e){
  e.preventDefault();const input=$("wbfAiInput"),content=input.value.trim();if(!content||teacherAiBusy)return;
- teacherAiMessages.push({role:"user",content});input.value="";teacherAiErrorMessage="";teacherAiBusy=true;aiPage();
- try{const d=await api("/api/ai/chat",{method:"POST",body:JSON.stringify({messages:teacherAiMessages.slice(-12)})});teacherAiMessages.push({role:"assistant",content:d.answer||"لم تصلني إجابة واضحة."})}
- catch(err){teacherAiErrorMessage=err.message||"تعذر الاتصال بالمساعد."}
- finally{teacherAiBusy=false;aiPage()}
+ teacherAiMessages.push({role:"user",content},{role:"assistant",content:""});const answerIndex=teacherAiMessages.length-1;input.value="";teacherAiErrorMessage="";teacherAiBusy=true;aiPage();
+ const bubble=$("wbfAiMessages")?.querySelector('[data-ai-index="'+answerIndex+'"]');teacherAiAbortController=new AbortController();
+ try{const answer=await streamWbfAI(teacherAiMessages.slice(-12),text=>{teacherAiMessages[answerIndex].content=text;if(bubble){bubble.textContent=text;$("wbfAiMessages").scrollTop=$("wbfAiMessages").scrollHeight}},teacherAiAbortController.signal);if(!answer.trim())throw Error("المساعد لم يُرجع إجابة واضحة.");teacherAiMessages[answerIndex].content=answer}
+ catch(err){if(err.name==="AbortError"){if(!teacherAiMessages[answerIndex].content)teacherAiMessages[answerIndex].content="تم إيقاف الرد."}else{teacherAiMessages.pop();teacherAiErrorMessage=err.message||"تعذر الاتصال بالمساعد."}}
+ finally{teacherAiBusy=false;teacherAiAbortController=null;aiPage()}
 }
 
 })();
