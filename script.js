@@ -321,10 +321,11 @@ $("sidebarShade").addEventListener("click",()=>{$("sidebar").classList.remove("o
 $("bellButton").addEventListener("click",toggleNotifications);
 $("closeNotifications").addEventListener("click",toggleNotifications);
 
-let teacherAiMessages=[];
+let teacherAiMessages=[];let teacherAiErrorMessage="";let teacherAiBusy=false;
 function aiPage(){
  $("pageContent").innerHTML=heading("WBF AI","مساعد ذكي يساعدك في الشرح والتحضير وصناعة الأفكار.")+
  '<section class="wbf-ai-shell"><header class="wbf-ai-welcome"><div class="wbf-ai-orb">AI</div><div><b>أهلاً بك في WBF AI</b><p>حضّر شرحًا أو سؤالًا أو نشاطًا تعليميًا في دقائق.</p></div><button type="button" id="wbfAiClear" class="wbf-ai-clear">محادثة جديدة</button></header><div id="wbfAiMessages" class="wbf-ai-messages"></div><div id="wbfAiError" class="wbf-ai-error" role="status"></div><form id="wbfAiForm" class="wbf-ai-compose"><textarea id="wbfAiInput" rows="1" maxlength="5000" placeholder="اكتب طلبك هنا..." required></textarea><button id="wbfAiSend" type="submit">إرسال</button></form><div class="wbf-ai-footnote">راجع الأسئلة والإجابات قبل استخدامها في التقييمات أو المواد الدراسية.</div></section>';
+ $("wbfAiError").textContent=teacherAiErrorMessage;$("wbfAiSend").disabled=teacherAiBusy;
  const list=$("wbfAiMessages");
  if(!teacherAiMessages.length){const welcome=document.createElement("div");welcome.className="wbf-ai-bubble assistant";welcome.textContent="أهلاً يا أستاذ! أقدر أساعدك في تبسيط الدروس، إعداد أمثلة وأسئلة تدريبية، وتجهيز مراجعات للطلاب.";list.appendChild(welcome);
   const prompts=document.createElement("div");prompts.className="wbf-ai-prompts";["جهّز لي أسئلة على درس","بسّط شرح مفهوم صعب","اعمل خطة مراجعة قصيرة"].forEach(label=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{$("wbfAiInput").value=label;$("wbfAiInput").focus()};prompts.appendChild(b)});list.appendChild(prompts)}
@@ -333,11 +334,11 @@ function aiPage(){
  $("wbfAiForm").addEventListener("submit",sendTeacherAiMessage);
 }
 async function sendTeacherAiMessage(e){
- e.preventDefault();const input=$("wbfAiInput"),error=$("wbfAiError"),content=input.value.trim();if(!content||$("wbfAiSend").disabled)return;
- teacherAiMessages.push({role:"user",content});input.value="";error.textContent="";aiPage();$("wbfAiSend").disabled=true;$("wbfAiSend").textContent="...";
+ e.preventDefault();const input=$("wbfAiInput"),content=input.value.trim();if(!content||teacherAiBusy)return;
+ teacherAiMessages.push({role:"user",content});input.value="";teacherAiErrorMessage="";teacherAiBusy=true;aiPage();
  try{const d=await api("/api/ai/chat",{method:"POST",body:JSON.stringify({messages:teacherAiMessages.slice(-12)})});teacherAiMessages.push({role:"assistant",content:d.answer||"لم تصلني إجابة واضحة."})}
- catch(err){$("wbfAiError").textContent=err.message||"تعذر الاتصال بالمساعد."}
- finally{aiPage();$("wbfAiSend").disabled=false;$("wbfAiSend").textContent="إرسال"}
+ catch(err){teacherAiErrorMessage=err.message||"تعذر الاتصال بالمساعد."}
+ finally{teacherAiBusy=false;aiPage()}
 }
 
 })();
