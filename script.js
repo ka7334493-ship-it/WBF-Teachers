@@ -212,7 +212,7 @@ async function ensureWbfPdfJs() {
     script.onload = () => window.pdfjsLib ? resolve(window.pdfjsLib) : reject(new Error("تعذر تحميل قارئ PDF."));
     script.onerror = () => reject(new Error("تعذر تحميل مكتبة قراءة PDF. تحقق من الإنترنت."));
     document.head.appendChild(script);
-  });
+  }).catch(error => { wbfPdfJsPromise = null; throw error; });
   const lib = await wbfPdfJsPromise;
   lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   return lib;
@@ -225,15 +225,16 @@ async function ensureWbfOcr() {
     script.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("تعذر تحميل محرك OCR."));
     script.onerror = () => reject(new Error("تعذر تحميل مكتبة OCR. تحقق من الاتصال بالإنترنت."));
     document.head.appendChild(script);
-  });
+  }).catch(error => { wbfTesseractPromise = null; throw error; });
   return wbfTesseractPromise;
 }
 async function indexWbfPdf(fileId, onProgress = () => {}) {
   let pdf = null, ocrWorker = null;
   try {
     await api("/api/ai/index/start", { method: "POST", body: JSON.stringify({ file_id: fileId }) });
-    onProgress("جارٍ فتح ملف PDF وفحص صفحاته...");
+    onProgress("جارٍ تحميل مكتبة قراءة PDF...");
     const lib = await ensureWbfPdfJs();
+    onProgress("تم تجهيز قارئ PDF — جارٍ تحميل الملف وفحص صفحاته...");
     const apiBase = String(window.WBF_API || window.WBF_CONFIG?.API_URL || API || "").replace(/\/$/, "");
     const tokenValue = typeof getToken === "function" ? getToken() : token;
     if (!apiBase || !tokenValue) throw new Error("تعذر تحديد رابط الخادم أو جلسة الدخول.");
@@ -261,7 +262,9 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
       const page = await pdf.getPage(pageNumber);
       const textContent = await page.getTextContent();
       let pageText = textContent.items.map(item => item.str || "").join(" ").replace(/\s+/g, " ").trim();
-      if (pageText.length < 45) {
+      const meaningfulCharacters = (pageText.match(/[\p{L}\p{N}]/gu) || []).length;
+      const needsOcr = pageText.length < 45 || meaningfulCharacters < Math.min(60, pageText.length * 0.25);
+      if (needsOcr) {
         if (!ocrWorker) {
           onProgress("الملف مصوّر — جارٍ تجهيز OCR للعربية والإنجليزية والفرنسية...");
           const Tesseract = await ensureWbfOcr();
@@ -275,7 +278,7 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
           });
         }
         onProgress("OCR للصفحة " + pageNumber + " من " + pdf.numPages + "...");
-        const viewport = page.getViewport({ scale: 1.5 });
+        const viewport = page.getViewport({ scale: 1.35 });
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d", { willReadFrequently: true });
         canvas.width = Math.ceil(viewport.width);
