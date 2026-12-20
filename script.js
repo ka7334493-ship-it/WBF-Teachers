@@ -286,7 +286,10 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
         await page.render({ canvasContext: context, viewport }).promise;
         const recognized = await ocrWorker.recognize(canvas);
         const ocrText = String(recognized?.data?.text || "").trim();
-        if (ocrText.length > pageText.length) pageText = ocrText;
+        const ocrMeaningfulCharacters = (ocrText.match(/[\\p{L}\\p{N}]/gu) || []).length;
+        const currentQuality = meaningfulCharacters / Math.max(1, pageText.length);
+        const ocrQuality = ocrMeaningfulCharacters / Math.max(1, ocrText.length);
+        if (ocrMeaningfulCharacters > meaningfulCharacters || (ocrMeaningfulCharacters > 10 && ocrQuality > currentQuality + 0.08)) pageText = ocrText;
         canvas.width = 0;
         canvas.height = 0;
         ocrPages++;
