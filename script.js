@@ -204,113 +204,183 @@ async function downloadFile(id){
 
 let wbfPdfJsPromise = null;
 let wbfTesseractPromise = null;
+async function loadWbfExternalScript(urls, ready, label) {
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        let settled = false;
+        const finish = (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (error) {
+            script.remove();
+            reject(error);
+          } else {
+            resolve();
+          }
+        };
+        const timer = setTimeout(() => finish(new Error("انتهت مهلة تحميل " + label)), 25000);
+        script.async = true;
+        script.src = url;
+        script.onload = () => ready() ? finish() : finish(new Error("لم تعمل مكتبة " + label + " بعد التحميل"));
+        script.onerror = () => finish(new Error("تعذر تحميل " + label + " من المصدر الحالي"));
+        document.head.appendChild(script);
+      });
+      if (ready()) return url;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error("تعذر تحميل " + label + ". تحقق من اتصال الإنترنت ثم أعد المحاولة." + (lastError?.message ? " (" + lastError.message + ")" : ""));
+}
+
 async function ensureWbfPdfJs() {
   if (window.pdfjsLib) return window.pdfjsLib;
-  if (!wbfPdfJsPromise) wbfPdfJsPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
-    script.onload = () => window.pdfjsLib ? resolve(window.pdfjsLib) : reject(new Error("تعذر تحميل قارئ PDF."));
-    script.onerror = () => reject(new Error("تعذر تحميل مكتبة قراءة PDF. تحقق من الإنترنت."));
-    document.head.appendChild(script);
-  }).catch(error => { wbfPdfJsPromise = null; throw error; });
-  const lib = await wbfPdfJsPromise;
-  lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  return lib;
+  if (!wbfPdfJsPromise) wbfPdfJsPromise = (async () => {
+    const loadedFrom = await loadWbfExternalScript([
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"
+    ], () => !!window.pdfjsLib, "قارئ PDF");
+    const lib = window.pdfjsLib;
+    lib.GlobalWorkerOptions.workerSrc = loadedFrom.includes("cdnjs")
+      ? "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+      : "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    return lib;
+  })().catch(error => { wbfPdfJsPromise = null; throw error; });
+  return wbfPdfJsPromise;
 }
+
 async function ensureWbfOcr() {
   if (window.Tesseract) return window.Tesseract;
-  if (!wbfTesseractPromise) wbfTesseractPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-    script.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("تعذر تحميل محرك OCR."));
-    script.onerror = () => reject(new Error("تعذر تحميل مكتبة OCR. تحقق من الاتصال بالإنترنت."));
-    document.head.appendChild(script);
-  }).catch(error => { wbfTesseractPromise = null; throw error; });
+  if (!wbfTesseractPromise) wbfTesseractPromise = (async () => {
+    await loadWbfExternalScript([
+      "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
+      "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"
+    ], () => !!window.Tesseract, "محرك OCR");
+    return window.Tesseract;
+  })().catch(error => { wbfTesseractPromise = null; throw error; });
   return wbfTesseractPromise;
 }
+
 async function indexWbfPdf(fileId, onProgress = () => {}) {
-  let pdf = null, ocrWorker = null;
+  let pdf = null, loadingTask = null, ocrWorker = null;
   try {
     await api("/api/ai/index/start", { method: "POST", body: JSON.stringify({ file_id: fileId }) });
     onProgress("جارٍ تحميل مكتبة قراءة PDF...");
     const lib = await ensureWbfPdfJs();
-    onProgress("تم تجهيز قارئ PDF — جارٍ تحميل الملف وفحص صفحاته...");
-    const apiBase = String(window.WBF_API || window.WBF_CONFIG?.API_URL || API || "").replace(/\/$/, "");
-    const tokenValue = typeof getToken === "function" ? getToken() : token;
+    const apiBase = String(window.WBF_API || window.WBF_CONFIG?.API_URL || (typeof API !== "undefined" ? API : "")).replace(/\/$/, "");
+    const tokenValue = typeof getToken === "function" ? getToken() : (typeof token !== "undefined" ? token : "");
     if (!apiBase || !tokenValue) throw new Error("تعذر تحديد رابط الخادم أو جلسة الدخول.");
-    const task = lib.getDocument({
+
+    onProgress("تم تجهيز القارئ — جارٍ الاتصال بالملف...");
+    loadingTask = lib.getDocument({
       url: apiBase + "/api/files/" + encodeURIComponent(fileId) + "/download",
       httpHeaders: { Authorization: "Bearer " + tokenValue },
       rangeChunkSize: 1024 * 1024,
       disableStream: true,
       disableAutoFetch: true
     });
-    pdf = await task.promise;
+    loadingTask.onProgress = progress => {
+      const loaded = Number(progress?.loaded || 0);
+      const total = Number(progress?.total || 0);
+      const percent = total > 0 ? Math.min(100, Math.round(loaded * 100 / total)) : 0;
+      onProgress(total > 0
+        ? "تحميل ملف PDF: " + percent + "% (" + formatBytes(loaded) + " من " + formatBytes(total) + ")"
+        : "جارٍ تحميل ملف PDF: " + formatBytes(loaded));
+    };
+    pdf = await loadingTask.promise;
+    if (!pdf || !Number.isInteger(pdf.numPages) || pdf.numPages < 1) throw new Error("الملف لا يحتوي على صفحات PDF قابلة للقراءة.");
+
     let batch = [], saved = 0, ocrPages = 0;
+    const flushBatch = async () => {
+      if (!batch.length) return;
+      const sending = batch;
+      const result = await api("/api/ai/index/chunk", {
+        method: "POST",
+        body: JSON.stringify({ file_id: fileId, chunks: sending })
+      });
+      const accepted = Number(result.saved || 0);
+      if (!Number.isFinite(accepted) || accepted !== sending.length) throw new Error("الخادم لم يؤكد حفظ كل مقاطع الفهرسة.");
+      saved += accepted;
+      batch = [];
+      onProgress("تم حفظ " + saved + " مقطعًا — جارٍ متابعة الفهرسة...");
+    };
     const addPageText = async (pageNumber, pageText) => {
       const clean = String(pageText || "").replace(/\s+/g, " ").trim();
       for (let offset = 0, chunkIndex = 0; offset < clean.length; offset += 1400, chunkIndex++) {
         batch.push({ page_number: pageNumber, chunk_index: chunkIndex, content: clean.slice(offset, offset + 1400) });
-        if (batch.length >= 10) {
-          const result = await api("/api/ai/index/chunk", { method: "POST", body: JSON.stringify({ file_id: fileId, chunks: batch }) });
-          saved += Number(result.saved || batch.length);
-          batch = [];
-        }
+        if (batch.length >= 8) await flushBatch();
       }
     };
+
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-      const page = await pdf.getPage(pageNumber);
-      const textContent = await page.getTextContent();
-      let pageText = textContent.items.map(item => item.str || "").join(" ").replace(/\s+/g, " ").trim();
-      const meaningfulCharacters = (pageText.match(/[\p{L}\p{N}]/gu) || []).length;
-      const needsOcr = pageText.length < 45 || meaningfulCharacters < Math.min(60, pageText.length * 0.25);
-      if (needsOcr) {
-        if (!ocrWorker) {
-          onProgress("الملف مصوّر — جارٍ تجهيز OCR للعربية والإنجليزية والفرنسية...");
-          const Tesseract = await ensureWbfOcr();
-          ocrWorker = await Tesseract.createWorker("ara+eng+fra", 1, {
-            langPath: "https://tessdata.projectnaptha.com/4.0.0",
-            logger: message => {
-              if (message.status === "recognizing text" && message.progress) {
-                onProgress("OCR: " + Math.round(message.progress * 100) + "%");
+      let page = null, canvas = null, pageText = "";
+      try {
+        page = await pdf.getPage(pageNumber);
+        const textContent = await page.getTextContent();
+        pageText = textContent.items.map(item => item.str || "").join(" ").replace(/\s+/g, " ").trim();
+        const meaningfulCharacters = (pageText.match(/[\p{L}\p{N}]/gu) || []).length;
+        const needsOcr = pageText.length < 45 || meaningfulCharacters < Math.min(60, pageText.length * 0.25);
+
+        if (needsOcr) {
+          if (!ocrWorker) {
+            onProgress("الملف يحتوي على صفحات مصوّرة — جارٍ تجهيز OCR...");
+            const Tesseract = await ensureWbfOcr();
+            ocrWorker = await Tesseract.createWorker("ara+eng+fra", 1, {
+              langPath: "https://tessdata.projectnaptha.com/4.0.0",
+              logger: message => {
+                const status = String(message.status || "");
+                const percent = Number.isFinite(message.progress) ? " " + Math.round(message.progress * 100) + "%" : "";
+                if (status.includes("language")) onProgress("تحميل بيانات لغات OCR..." + percent);
+                else if (status.includes("tesseract")) onProgress("تجهيز محرك OCR..." + percent);
+                else if (status.includes("recognizing")) onProgress("استخراج النص من الصفحة " + pageNumber + "..." + percent);
+                else if (status) onProgress("تجهيز OCR: " + status + percent);
               }
-            }
-          });
+            });
+          }
+          onProgress("OCR للصفحة " + pageNumber + " من " + pdf.numPages + "...");
+          const baseViewport = page.getViewport({ scale: 1 });
+          const scale = Math.min(1.35, 2600 / Math.max(baseViewport.width, baseViewport.height));
+          const viewport = page.getViewport({ scale: Math.max(0.75, scale) });
+          canvas = document.createElement("canvas");
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context) throw new Error("تعذر تجهيز مساحة معالجة OCR.");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: context, viewport }).promise;
+          const recognized = await ocrWorker.recognize(canvas);
+          const ocrText = String(recognized?.data?.text || "").trim();
+          const ocrMeaningfulCharacters = (ocrText.match(/[\p{L}\p{N}]/gu) || []).length;
+          const currentQuality = meaningfulCharacters / Math.max(1, pageText.length);
+          const ocrQuality = ocrMeaningfulCharacters / Math.max(1, ocrText.length);
+          if (ocrMeaningfulCharacters > meaningfulCharacters || (ocrMeaningfulCharacters > 10 && ocrQuality > currentQuality + 0.08)) pageText = ocrText;
+          ocrPages++;
         }
-        onProgress("OCR للصفحة " + pageNumber + " من " + pdf.numPages + "...");
-        const viewport = page.getViewport({ scale: 1.35 });
-        const canvas = document.createElement("canvas");
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-        await page.render({ canvasContext: context, viewport }).promise;
-        const recognized = await ocrWorker.recognize(canvas);
-        const ocrText = String(recognized?.data?.text || "").trim();
-        const ocrMeaningfulCharacters = (ocrText.match(/[\p{L}\p{N}]/gu) || []).length;
-        const currentQuality = meaningfulCharacters / Math.max(1, pageText.length);
-        const ocrQuality = ocrMeaningfulCharacters / Math.max(1, ocrText.length);
-        if (ocrMeaningfulCharacters > meaningfulCharacters || (ocrMeaningfulCharacters > 10 && ocrQuality > currentQuality + 0.08)) pageText = ocrText;
-        canvas.width = 0;
-        canvas.height = 0;
-        ocrPages++;
+      } finally {
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+        if (page) page.cleanup();
       }
       await addPageText(pageNumber, pageText);
-      page.cleanup();
-      onProgress("معالجة الصفحة " + pageNumber + " من " + pdf.numPages + " — OCR لعدد " + ocrPages + " صفحة...");
+      onProgress("معالجة الصفحة " + pageNumber + " من " + pdf.numPages + " — OCR لعدد " + ocrPages + " صفحة — تم حفظ " + saved + " مقطعًا...");
     }
-    if (batch.length) {
-      const result = await api("/api/ai/index/chunk", { method: "POST", body: JSON.stringify({ file_id: fileId, chunks: batch }) });
-      saved += Number(result.saved || batch.length);
-    }
-    if (!saved) throw new Error("لم يتمكن OCR أو استخراج النص من العثور على محتوى مقروء في الملف.");
-    const completed = await api("/api/ai/index/complete", { method: "POST", body: JSON.stringify({ file_id: fileId, page_count: pdf.numPages }) });
+
+    await flushBatch();
+    if (!saved) throw new Error("لم يتم العثور على نص قابل للفهرسة. قد يكون الملف فارغًا أو محميًا أو جودته غير مناسبة للقراءة.");
+    const completed = await api("/api/ai/index/complete", {
+      method: "POST",
+      body: JSON.stringify({ file_id: fileId, page_count: pdf.numPages })
+    });
     return { ok: true, pages: completed.page_count || pdf.numPages, chunks: completed.chunk_count || saved, ocr_pages: ocrPages };
   } catch (error) {
-    try { await api("/api/ai/index/fail", { method: "POST", body: JSON.stringify({ file_id: fileId, error: error.message || "تعذر استخراج النص" }) }); } catch (_) {}
-    return { ok: false, error: error.message || "تعذرت فهرسة الملف." };
+    const message = error?.message || "تعذرت فهرسة الملف.";
+    try { await api("/api/ai/index/fail", { method: "POST", body: JSON.stringify({ file_id: fileId, error: message }) }); } catch (_) {}
+    return { ok: false, error: message };
   } finally {
     try { if (ocrWorker) await ocrWorker.terminate(); } catch (_) {}
-    try { if (pdf) await pdf.destroy(); } catch (_) {}
+    try { if (pdf) await pdf.destroy(); else if (loadingTask) await loadingTask.destroy(); } catch (_) {}
   }
 }
 
